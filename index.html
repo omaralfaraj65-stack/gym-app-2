@@ -119,7 +119,7 @@ details.card>summary::-webkit-details-marker{display:none}
 details.card>summary::after{content:"Show";font-weight:500;font-size:13px;color:var(--acc)}
 details[open].card>summary::after{content:"Hide"}
 .tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
-.tabs .col{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs .col{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs button{background:none;border:0;display:grid;justify-items:center;gap:2px;padding:8px 0 6px;color:var(--mut);font-size:11px;font-weight:600;min-height:54px}
 .tabs button svg{width:24px;height:24px}
 .tabs button[aria-current=true]{color:var(--acc)}
@@ -206,6 +206,22 @@ details[open].card>summary::after{content:"Hide"}
 .tb td{padding:7px 8px 7px 0;border-top:1px solid var(--line);vertical-align:top}
 .tb td:nth-child(n+3){white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:400px){.rdy{grid-template-columns:96px minmax(0,1fr)}.ring{width:96px;height:96px}.ring b{font-size:28px}.fac div{grid-template-columns:82px minmax(0,1fr)}}
+.chat{padding-bottom:calc(220px + env(safe-area-inset-bottom,0px))}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chipb{border:1px solid var(--line);background:var(--card2);border-radius:99px;padding:8px 12px;font-size:14px;text-align:left}
+.msg{border-radius:16px;padding:10px 14px;margin:10px 0;max-width:88%;font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.msg.me{background:var(--acc);color:#fff;margin-left:auto;border-bottom-right-radius:5px}
+.msg.ai{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:5px}
+.msg p{margin:0 0 8px}.msg p:last-child{margin:0}
+.msg ul,.msg ol{margin:4px 0 8px;padding-left:20px}
+.msg li{margin:2px 0}
+.msg h4{margin:10px 0 4px;font-size:15px}
+.msg code{background:var(--card2);padding:1px 5px;border-radius:5px;font-size:13px}
+.composer{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom,0px));z-index:7;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:8px 0}
+.composer .col{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.composer textarea{min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:11px 16px;line-height:1.35}
+.composer .btn{border-radius:22px}
+.tabs button{font-size:10.5px}
 </style>
 </head><body>
 
@@ -230,6 +246,7 @@ const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 const ICON={
  work:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/></svg>',
  hist:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+ coach:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></svg>',
  ins:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>',
  prof:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
  tick:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'};
@@ -367,7 +384,7 @@ function proteinCard(){
 function active(){
  const A=DB.active,b=block(today);
  const sets=A.ex.reduce((a,e)=>a+doneSets(e).length,0);
- let h=topbar('Log workout','<button class="btn pri small" data-a="finish">Finish</button>','<button class="btn ghost" data-a="min" aria-label="Minimise">⌄</button>');
+ let h=topbar('Log workout','<button class="btn small" data-a="tocoach">Coach</button><button class="btn pri small" data-a="finish">Finish</button>','<button class="btn ghost" data-a="min" aria-label="Minimise">⌄</button>');
  h+=`<main class="col"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(A.name)}</h2>${b.deload?'<span class="chip warn">Deload · half sets</span>':''}</div>
  <div class="astats"><div><span>Duration</span><b class="elapsed" style="color:var(--acc)">${clock(Date.now()-A.start)}</b></div><div><span>Volume</span><b>${Math.round(vol(A)).toLocaleString()} kg</b></div><div><span>Sets</span><b>${sets}</b></div></div>`;
  if(DB.settings.safety)h+=`<div class="safety" style="margin-top:10px"><b>Stop and see a GP if you notice a bulge, pain or pressure near the scar.</b><details><summary>Hernia-repair rules</summary><ul><li>No max-effort attempts except the planned bench single</li><li>Keep 2–3 reps in reserve on big lifts</li><li>Exhale during the effort</li><li>No sit-ups or crunches</li></ul></details></div>`;
@@ -442,6 +459,8 @@ function profile(){
  ${issues.length?`<div class="safety" style="margin:8px 0 0"><b>Schedule rules</b><ul>${issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<p class="sm mut" style="margin:4px 0 0">No back-to-back leg or upper days, and cardio only after upper days. Looks good.</p>'}</div>
  <div class="sec"><h3>Training block</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>Block start (Monday)<input type="date" data-set="start" value="${esc(DB.settings.start)}"></label></label><p class="sm mut" style="margin:8px 0 0">6 training weeks, then a deload week at half the sets.</p></div>
  <div class="sec"><h3>Settings</h3></div><div class="card"><label class="chk" style="margin:0"><label style="background:none;padding:0;font-size:15px"><input type="checkbox" data-set="safety"${DB.settings.safety?' checked':''}> Show hernia-repair safety notes</label></label></div>
+ <div class="sec"><h3>Coach</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>About you (the coach reads this: body, goals, injuries, limits)<textarea data-set="about" style="min-height:130px">${esc(DB.settings.about||'')}</textarea></label></label>
+ ${C.sample?'<p class="sm mut" style="margin:8px 0 0">In claude.ai the coach uses your Claude account.</p>':getKey()?`<div class="row2" style="margin-top:10px;align-items:center"><span class="sm mut">API key saved (…${esc(getKey().slice(-4))})</span><button class="btn small danger" data-a="ckeydel">Remove key</button></div>`:'<p class="sm mut" style="margin:8px 0 0">Add an Anthropic API key on the Coach tab to use the coach in this app.</p>'}</div>
  <div class="sec"><h3>Backup</h3></div><div class="card"><p class="sm mut" style="margin:0 0 8px">Your data lives only on this device. Copy this text somewhere safe, or paste a backup in and restore.</p><textarea id="bk" style="min-height:90px;font-size:12px">${esc(JSON.stringify(DB))}</textarea><div class="row2" style="margin-top:8px"><button class="btn small" data-a="copy">Copy backup</button><button class="btn small" data-a="restore">Restore</button><span class="sm mut" id="bkmsg" style="align-self:center"></span></div></div>
  <button class="btn danger full" style="margin-top:14px" data-a="reset">Erase all data</button></main>`;
  return h;
@@ -457,7 +476,7 @@ function summary(){
  return h;
 }
 function tabs(){
- return`<nav class="tabs"><div class="col">${[['home','Workout','work'],['ins','Insights','ins'],['hist','History','hist'],['prof','Profile','prof']].map(([k,l,i])=>`<button data-a="tab" data-t="${k}" aria-current="${S.tab===k}">${ICON[i]}${l}</button>`).join('')}</div></nav>`;
+ return`<nav class="tabs"><div class="col">${[['home','Workout','work'],['coach','Coach','coach'],['ins','Insights','ins'],['hist','History','hist'],['prof','Profile','prof']].map(([k,l,i])=>`<button data-a="tab" data-t="${k}" aria-current="${S.tab===k}">${ICON[i]}${l}</button>`).join('')}</div></nav>`;
 }
 function picker(){
  const q=S.q.trim().toLowerCase();
@@ -600,12 +619,145 @@ function insights(){
  return h;
 }
 
+/* ---------- Coach chat ---------- */
+const CK='splitlog.key';
+const getKey=()=>{try{return localStorage.getItem(CK)||''}catch(e){return''}};
+const setKey=v=>{try{v?localStorage.setItem(CK,v):localStorage.removeItem(CK)}catch(e){}};
+const DEFAULT_ABOUT='Male, 181 cm, about 74 kg.\nGoal: athletic physique with thick arms, wide shoulders, strong legs and definition.\nProtein target: 130–150 g a day.\nHealth: epigastric hernia repair (2024). No max-effort attempts except the planned bench single, keep 2–3 reps in reserve on big lifts, exhale during effort, no sit-ups or crunches.';
+if(!Array.isArray(DB.chat))DB.chat=[];
+if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
+const C={sample:null,pending:!!(window.claude&&window.claude.use),busy:false,ctl:null,stream:'',err:'',draft:''};
+const cMode=()=>C.sample?'sample':C.pending?'init':(getKey()?'api':'setup');
+async function cInit(){
+ if(!C.pending)return;
+ try{C.sample=await window.claude.use('sample')}catch(e){C.sample=null}
+ C.pending=false;if(S.tab==='coach'&&!S.screen&&!S.draft&&!S.summary)render(true);
+}
+function fmt(md){
+ const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>');
+ let out='',list='';
+ const close=()=>{if(list){out+=`</${list}>`;list=''}};
+ String(md).split('\n').forEach(l=>{
+  let m;
+  if((m=l.match(/^\s*[-*•]\s+(.*)/))){if(list!=='ul'){close();out+='<ul>';list='ul'}out+=`<li>${inl(m[1])}</li>`}
+  else if((m=l.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=='ol'){close();out+='<ol>';list='ol'}out+=`<li>${inl(m[1])}</li>`}
+  else if((m=l.match(/^#{1,4}\s+(.*)/))){close();out+=`<h4>${inl(m[1])}</h4>`}
+  else if(l.trim()===''){close()}
+  else{close();out+=`<p>${inl(l)}</p>`}
+ });close();return out;
+}
+function cRules(){
+ return`You are the coach inside "Split Log", the user's personal workout app. Answer questions about their training, exercise technique, programming, progression, recovery and nutrition, using their profile and data below.
+
+How to answer:
+- Be practical and brief: a few short paragraphs or bullet points. Give specific numbers (sets, reps, kg, rest, RIR) where they help. No long preambles.
+- Use kilograms. Base advice on their actual logged numbers and routines when relevant.
+- Their health limits are hard rules. Never suggest anything that breaks them. If they describe pain, a bulge, pressure near a scar, or an injury, tell them to stop that movement and see a GP or doctor rather than train through it.
+- You can't change the app yourself. When you recommend a change to a routine, say exactly what to change (exercise, sets, reps, weight, rest) so they can edit it under Workout → Edit.
+- If their data doesn't answer something, say what you'd need to know.
+
+Today is ${fmtD(today)} (${today}).`;
+}
+function cContext(){
+ const b=block(today),sd=schedFor(today),rt=sd.r&&R(sd.r);
+ const exL=e=>{const n=e.sets.filter(s=>s.k!=='W'),w=e.sets.filter(s=>s.k==='W'),wt=n.find(s=>s.w!==''&&s.w!=null);
+  return`- ${e.name}: ${w.length?w.length+' warm-up + ':''}${n.length}×${e.lo==e.hi?e.lo:e.lo+'–'+e.hi}${e.sec?' sec':''}${e.side?' each side':''}${e.bw?' (bodyweight)':wt?' @ '+wt.w+' kg':''}, rest ${e.rest}s${e.note?'. '+e.note:''}`};
+ const parts=[];
+ parts.push('# About the user\n'+(DB.settings.about||'Not given.'));
+ parts.push(`# Program status\nBlock ${b.b}, week ${b.w} of 6${b.deload?' (DELOAD week: half the sets)':''}. Today's plan: ${rt?rt.name:(sd.n||'Rest')}.\nWeekly schedule: ${DB.schedule.map((d,i)=>`${DAYS[i]} ${d.r&&R(d.r)?R(d.r).name:'Rest'}${d.n?' ('+d.n+')':''}`).join('; ')}.\nProgression rule: when every set hits the top of the rep range, add weight next session; if reps fall below the range, hold the weight.`);
+ parts.push('# Routines\n'+(DB.routines.map(r=>`## ${r.name} (${r.type})${r.fin?' + then '+r.fin:''}\n${r.ex.map(exL).join('\n')}`).join('\n\n')||'None yet.'));
+ const rec=DB.workouts.slice(-12).map(w=>`- ${ymd(new Date(w.start))} ${w.name} (${dur(w.end-w.start)}): `+w.ex.map(e=>{const d=doneSets(e).filter(s=>s.k!=='W');return`${e.name} ${d.map(s=>(e.bw?'':s.w+'×')+s.r).join(', ')}`}).join('; ')+(w.note?` | note: ${w.note}`:''));
+ parts.push('# Recent workouts (oldest first)\n'+(rec.join('\n')||'None logged yet.'));
+ if(DB.active){const A=DB.active;parts.push(`# Workout in progress now: ${A.name}, started ${Math.round((Date.now()-A.start)/60000)} min ago\n`+A.ex.map(e=>{const d=doneSets(e);return`- ${e.name}: ${d.length?d.map(s=>(s.k==='W'?'W ':'')+(e.bw?'':s.w+'×')+s.r).join(', '):'not started'}`}).join('\n'))}
+ parts.push(`# Nutrition\nProtein logged today: ${DB.protein[today]||0} g.`);
+ const r=gReady(),sl=gSleep(),hv=gHrv(),st=gStats(),ts=gStatus(),g=[];
+ if(r)g.push(`Training readiness today ${r.score}/100 (${human(r.level)}, ${human(r.feedback)})${r.recovery_time_hours!=null?`, recovery time ${Math.round(r.recovery_time_hours)} h`:''}.`);
+ if(sl.length){const l=sl[sl.length-1];g.push(`Sleep last 7 nights (hours): ${sl.slice(-7).map(x=>x.date.slice(5)+' '+x.sleep_hours.toFixed(1)+(x.sleep_score!=null?' (score '+x.sleep_score+')':'')).join(', ')}. Latest resting HR ${l.resting_heart_rate_bpm||'?'} bpm.`)}
+ if(hv.length){const l=hv[hv.length-1];g.push(`HRV last night ${l.last_night_avg_hrv_ms} ms vs weekly average ${l.weekly_avg_hrv_ms} ms (${human(l.status)}).`)}
+ if(st.length){const f=st.filter(x=>!x.is_partial).slice(-7);if(f.length)g.push(`Average over last ${f.length} days: ${Math.round(mean(f.map(x=>x.steps||0)))} steps, ${Math.round(mean(f.map(x=>x.total_calories||0)))} kcal burned.`)}
+ if(ts)g.push(`Garmin training status: ${human(ts.training_status_feedback)}; acute load ${ts.acute_load}, chronic load ${ts.chronic_load}; ${human(ts.training_balance_feedback)}.`);
+ if(g.length)parts.push('# Garmin data\n'+g.join('\n'));
+ return parts.join('\n\n');
+}
+function cTurns(){
+ const t=[];DB.chat.slice(-20).forEach(m=>{const l=t[t.length-1];if(l&&l.role===m.role)l.content+='\n\n'+m.content;else t.push({role:m.role,content:m.content})});
+ while(t.length&&t[0].role!=='user')t.shift();return t;
+}
+async function apiChat(system,messages,onText,signal){
+ const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':getKey(),'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+  body:JSON.stringify({model:'claude-opus-5-5',max_tokens:8000,stream:true,system,messages,thinking:{type:'adaptive'},output_config:{effort:'medium'},fallbacks:'default'})});
+ if(!res.ok){let m='';try{const j=await res.json();m=j&&j.error&&j.error.message||''}catch(e){}throw{status:res.status,message:m}}
+ const rd=res.body.getReader(),dec=new TextDecoder();let buf='',text='',stop='';
+ for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+  while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);const line=chunk.split('\n').find(x=>x.startsWith('data:'));if(!line)continue;let ev;try{ev=JSON.parse(line.slice(5))}catch(e){continue}
+   if(ev.type==='content_block_delta'&&ev.delta&&ev.delta.type==='text_delta'){text+=ev.delta.text;onText(text)}
+   else if(ev.type==='message_delta'&&ev.delta&&ev.delta.stop_reason)stop=ev.delta.stop_reason;
+   else if(ev.type==='error')throw{status:0,message:(ev.error&&ev.error.message)||'The answer was interrupted.',text}}}
+ return{text,stop};
+}
+function cErr(e){
+ if(!e)return'Something went wrong. Try again.';
+ if(e.name==='AbortError'||e.code==='cancelled')return'';
+ if(e.code)return({not_granted:'Claude access was declined for this page. Allow it from the artifact’s Permissions menu.',sampling_disabled:'Claude isn’t available for this account.',rate_limited:'You’ve hit a usage limit. Try again a bit later.',session_expired:'Sign in to claude.ai again, then retry.',refused:'Claude couldn’t answer that one. Try asking it differently.',prompt_too_large:'Too much history. Tap New chat and ask again.',empty_completion:'No answer came back. Try rephrasing.'})[e.code]||'The answer was interrupted. Try again.';
+ if(e.status===401||e.status===403)return'Your API key wasn’t accepted. Check it under Profile → Coach.';
+ if(e.status===429)return'Rate or credit limit reached on your API key. Try later or check your Anthropic Console billing.';
+ if(e.status===529||e.status>=500)return'Claude is busy right now. Try again in a minute.';
+ if(e.status===400)return'Request refused: '+(e.message||'bad request');
+ if(e instanceof TypeError)return'Couldn’t reach Claude. Check your internet connection.';
+ return e.message||'Something went wrong. Try again.';
+}
+const scrollEnd=()=>requestAnimationFrame(()=>scrollTo(0,document.body.scrollHeight));
+function cStream(text){C.stream=text;const el=document.getElementById('cstream');if(el){el.innerHTML=fmt(text);scrollEnd()}}
+async function cSend(q){
+ q=String(q||'').trim();if(!q||C.busy)return;
+ DB.chat.push({role:'user',content:q,at:Date.now()});C.draft='';save();
+ C.busy=true;C.stream='';C.err='';C.ctl=new AbortController();render(true);scrollEnd();
+ const sys=cRules()+'\n\n'+cContext(),turns=cTurns();
+ try{
+  let text='';
+  if(cMode()==='sample'){const r=await C.sample([{role:'user',content:sys+'\n\n---\nThe conversation with the user follows.'},...turns],{cache:false,signal:C.ctl.signal,onText:({text})=>cStream(text)});text=r.text+(r.truncated?'\n\n(Answer cut short. Ask for less at a time.)':'')}
+  else{const r=await apiChat(sys,turns,cStream,C.ctl.signal);text=r.text;if(r.stop==='refusal'){C.err='Claude couldn’t answer that one. Try asking it differently.';if(!text)text=''}else if(r.stop==='max_tokens')text+='\n\n(Answer cut short.)'}
+  if(text.trim())DB.chat.push({role:'assistant',content:text,at:Date.now()});
+ }catch(e){
+  const part=(e&&e.code==='refused')?'':((e&&e.text)||C.stream);
+  if(part&&part.trim())DB.chat.push({role:'assistant',content:part+((e&&(e.name==='AbortError'||e.code==='cancelled'))?'\n\n(Stopped)':'\n\n(Interrupted)'),at:Date.now()});
+  C.err=cErr(e);
+ }
+ C.busy=false;C.ctl=null;C.stream='';save();
+ if(S.tab==='coach'&&!S.screen&&!S.draft&&!S.summary){render(true);scrollEnd()}
+}
+const CHIPS=['What should I focus on in today’s session?','Review my last week of training','How do I grow my arms and shoulders faster?','My shoulder feels tight on bench. What should I change?','What should I eat today to hit my protein?'];
+function keyCard(){
+ return`<div class="card"><h3>Set up your coach</h3><p class="mut" style="margin:6px 0 10px">Outside claude.ai the coach uses your own Anthropic API key. Create one at <b>console.anthropic.com</b> → API Keys, then paste it here. A typical question costs a few US cents, billed to your Anthropic account.</p>
+ <form data-form="key"><input id="ckey" type="password" autocomplete="off" placeholder="sk-ant-…" style="width:100%"><button class="btn pri full" style="margin-top:8px">Save key</button></form>
+ <p class="sm mut" style="margin:8px 0 0">The key is stored only on this phone and is left out of backups. Anyone using this phone’s app can use it.</p></div>`;
+}
+function coach(){
+ const m=cMode();
+ let h=topbar('Coach',DB.chat.length&&!C.busy?'<button class="btn small" data-a="cclear">New chat</button>':'');
+ h+='<main class="col chat">';
+ if(DB.active)h+=`<button class="btn full" style="margin-bottom:10px;background:var(--accbg);color:var(--acc)" data-a="resume">Back to workout · ${esc(DB.active.name)}</button>`;
+ if(m==='init')return h+'<div class="empty">Starting your coach…</div></main>';
+ if(m==='setup')return h+keyCard()+'</main>';
+ if(!DB.chat.length&&!C.busy){
+  h+=`<div class="hero"><div class="k">Your coach</div><h3>Ask me anything</h3><p class="prev" style="-webkit-line-clamp:4">I can see your routines, logged workouts, protein${gReady()||gSleep().length?' and Garmin recovery':''}, plus your health limits. Ask about technique, programming, progress or food.</p><div class="chips">${CHIPS.map(c=>`<button class="chipb" data-a="cchip" data-q="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>
+  <details class="card" style="margin-top:10px"><summary>What the coach knows about you</summary><p class="sm" style="white-space:pre-wrap;margin:8px 0">${esc(DB.settings.about||'Nothing yet.')}</p><button class="btn small" data-a="tab" data-t="prof">Edit in Profile</button></details>`;
+ }
+ h+=DB.chat.map(x=>x.role==='user'?`<div class="msg me">${esc(x.content).replace(/\n/g,'<br>')}</div>`:`<div class="msg ai">${fmt(x.content)}</div>`).join('');
+ if(C.busy)h+=`<div class="msg ai" id="cstream">${C.stream?fmt(C.stream):'<span class="mut">Thinking…</span>'}</div>`;
+ if(C.err)h+=`<p class="sm" style="color:var(--red)">${esc(C.err)}</p>`;
+ h+=`<p class="sm mut" style="text-align:center;margin-top:14px">Coaching advice, not medical advice.</p></main>`;
+ h+=`<form class="composer" data-form="chat"><div class="col"><textarea id="cq" rows="1" placeholder="Ask your coach…">${esc(C.draft)}</textarea>${C.busy?'<button type="button" class="btn" data-a="cstop">Stop</button>':'<button class="btn pri" aria-label="Send">Send</button>'}</div></form>`;
+ return h;
+}
+
 function render(keep){
+ if(!Array.isArray(DB.chat))DB.chat=[];if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
  const y=scrollY;let h;
  if(S.summary)h=summary();
  else if(S.draft)h=editor();
  else if(S.screen==='active'&&DB.active)h=active();
- else{h=({home,ins:insights,hist:history,prof:profile})[S.tab]()+tabs();if(DB.active)h+=`<div class="mini"><div class="col"><button data-a="resume"><span>Workout in progress · ${esc(DB.active.name)}</span><span class="elapsed">${clock(Date.now()-DB.active.start)}</span></button></div></div>`}
+ else{h=({home,coach,ins:insights,hist:history,prof:profile})[S.tab]()+tabs();if(DB.active&&S.tab!=='coach')h+=`<div class="mini"><div class="col"><button data-a="resume"><span>Workout in progress · ${esc(DB.active.name)}</span><span class="elapsed">${clock(Date.now()-DB.active.start)}</span></button></div></div>`}
  if(S.picker)h+=picker();
  if(S.sheet)h+=sheet();
  $('#app').innerHTML=h;
@@ -653,6 +805,11 @@ document.addEventListener('click',ev=>{
  switch(a){
  case'gconnect':if(G.mcp)gConnect();break;
  case'grefresh':if(G.mcp){G.mcp.invalidate(GS).catch(()=>{});b.textContent='Refreshing…'}break;
+ case'tocoach':S.screen=null;S.tab='coach';render();scrollEnd();break;
+ case'cchip':cSend(b.dataset.q);break;
+ case'cstop':if(C.ctl)C.ctl.abort();break;
+ case'cclear':ask('Start a new chat?','This conversation will be cleared from the app.',[{label:'Clear chat',cls:'danger',fn:()=>{DB.chat=[];C.err=''}}]);break;
+ case'ckeydel':ask('Remove API key?','The coach will stop working in this app until you add a key again.',[{label:'Remove key',cls:'danger',fn:()=>setKey('')}]);break;
  case'tab':S.tab=b.dataset.t;render();scrollTo(0,0);break;
  case'sel':S.sel=b.dataset.d;render(true);break;
  case'start':if(DB.active){ask('Workout in progress','Finish or discard your current workout before starting another.',[{label:'Resume current workout',cls:'pri',fn:()=>{S.screen='active'}}])}else startWorkout(b.dataset.r);break;
@@ -702,6 +859,7 @@ document.addEventListener('input',ev=>{
  const t=ev.target,d=t.dataset;
  if(d.ai){const[e,s,f]=d.ai.split(',');DB.active.ex[+e].sets[+s][f]=t.value;save()}
  else if(d.note){DB.active.note=t.value;save()}
+ else if(t.id==='cq'){C.draft=t.value;t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px'}
  else if(t.id==='pq'){S.q=t.value;const pos=t.selectionStart;render(true);const p=$('#pq');p.focus();try{p.setSelectionRange(pos,pos)}catch(e){}}
  else if(d.rf&&S.draft){S.draft[d.rf]=d.rf==='warm'?t.value.split('\n').map(x=>x.trim()).filter(Boolean):t.value}
  else if(d.ef&&S.draft&&t.tagName==='INPUT'){const[e,f]=d.ef.split(',');S.draft.ex[+e][f]=(f==='lo'||f==='hi')?(t.value===''?'':+t.value):t.value}
@@ -718,9 +876,15 @@ document.addEventListener('change',ev=>{
  else if(d.sch){const[i,f]=d.sch.split(',');if(f==='r'){DB.schedule[+i].r=t.value;save();render(true)}}
  else if(d.set==='start'&&t.value){DB.settings.start=monday(t.value);save();render(true)}
  else if(d.set==='safety'){DB.settings.safety=t.checked;save()}
-});
+ else if(d.set==='about'){DB.settings.about=t.value;save()}
+}); 
+document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset||!f.dataset.form)return;ev.preventDefault();
+ if(f.dataset.form==='chat'){const q=$('#cq');if(q)cSend(q.value)}
+ else if(f.dataset.form==='key'){const k=($('#ckey')||{}).value||'';if(k.trim()){setKey(k.trim());render(true)}}});
+document.addEventListener('keydown',ev=>{if(ev.target.id==='cq'&&ev.key==='Enter'&&!ev.shiftKey&&!('ontouchstart' in window)){ev.preventDefault();cSend(ev.target.value)}});
 render();
 gInit();
+cInit();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>

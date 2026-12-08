@@ -352,10 +352,11 @@ const today=ymd(new Date());
 let DB=null;
 try{const r=localStorage.getItem(KEY);if(r)DB=JSON.parse(r)}catch(e){}
 if(!DB||!Array.isArray(DB.routines)){const s=seed();DB={routines:s.routines,schedule:s.schedule,workouts:[],active:null,protein:{},settings:{start:monday(today),safety:true}}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const save=()=>{DB.mt=Date.now();if(DB.active)DB.active.mt=DB.mt;try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){};cloudPush()};
 DB.settings=DB.settings||{};
 if(!DB.settings.v3){const have=new Set(DB.routines.map(r=>r.name.trim().toLowerCase())),ids=new Set(DB.routines.map(r=>r.id));extraRoutines().forEach(r=>{if(have.has(r.name.toLowerCase()))return;if(ids.has(r.id))r.id=uid();DB.routines.push(r)});DB.settings.v3=1}
-save();
+try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 let S={tab:'home',screen:DB.active?'active':null,sel:today,draft:null,sheet:null,picker:null,q:'',summary:null};
 const R=id=>DB.routines.find(r=>r.id===id);
@@ -432,13 +433,13 @@ function active(){
  return h;
 }
 function exBlock(e,ei,A){
- const P=prevFor(e.name),sg=suggest(e,P),g=gateInfo(e);
+ const P=prevFor(e.name),sg=suggest(e,P),g=gateInfo(e),hasT=e.sets.some(x=>x.k!=='W'&&x.tw!==''&&x.tw!=null),es=!P&&!hasT?estimate(e):null;
  let pi=0;
  const rows=e.sets.map((x,si)=>{
   const isW=x.k==='W';const n=isW?'W':(++pi);
   const pv=P?(isW?P.sets.filter(y=>y.k==='W'):P.sets.filter(y=>y.k!=='W'))[isW?e.sets.slice(0,si).filter(y=>y.k==='W').length:pi-1]:null;
   const pvt=pv?(e.bw?`${pv.r}${e.sec?'s':''}`:`${pv.w} kg × ${pv.r}`):'—';
-  const phw=isW?x.tw:(sg?kg(sg.w):(pv?pv.w:x.tw));
+  const phw=isW?x.tw:(sg?kg(sg.w):(pv?pv.w:(x.tw||(es?kg(es.w):''))));
   const phr=isW?x.tr:(x.tr||e.hi);
   return`<div class="sr${e.bw?' bw':''}${x.done?' dn':''}"><button class="sl${isW?' w':''}" data-a="stype" data-e="${ei}" data-s="${si}" aria-label="Set type">${n}</button><span class="pv">${esc(pvt)}</span>${e.bw?'':`<input inputmode="decimal" data-ai="${ei},${si},w" value="${esc(x.w)}" placeholder="${esc(phw)}" aria-label="kg">`}<input inputmode="numeric" data-ai="${ei},${si},r" value="${esc(x.r)}" placeholder="${esc(phr)}" aria-label="${e.sec?'seconds':'reps'}"><button class="tk" data-a="tick" data-e="${ei}" data-s="${si}" aria-pressed="${!!x.done}" aria-label="Complete set">${ICON.tick}</button></div>`}).join('');
  const range=e.lo==e.hi?e.lo:`${e.lo}–${e.hi}`;
@@ -446,7 +447,7 @@ function exBlock(e,ei,A){
  <div class="meta">${range} ${e.sec?'sec':(range==1?'rep':'reps')}${e.side?' each side':''}${e.each?' · kg per side':''}${e.rir?' · 2–3 reps in reserve, exhale on effort':''}</div>
  ${e.note?`<div class="meta">${esc(e.note)}</div>`:''}
  <div class="rt"><span>⏱ Rest ${e.rest>=60?Math.floor(e.rest/60)+'min'+(e.rest%60?' '+e.rest%60+'s':''):e.rest+'s'}</span></div>
- ${sg?`<span class="pill ${sg.t}">${esc(sg.m)}</span> `:''}${g?`<span class="pill ${g.ok?'up':'lock'}">${esc(g.m)}</span>`:''}
+ ${sg?`<span class="pill ${sg.t}">${esc(sg.m)}</span> `:''}${es?`<span class="pill eq">Suggested start ${kg(es.w)} kg, based on your ${esc(es.from)}</span> `:''}${g?`<span class="pill ${g.ok?'up':'lock'}">${esc(g.m)}</span>`:''}
  <div class="st"><div class="sr h${e.bw?' bw':''}"><span>Set</span><span>Previous</span>${e.bw?'':`<span>kg</span>`}<span>${e.sec?'Sec':'Reps'}</span><span>✓</span></div>${rows}</div>
  <div class="exf"><button class="btn small" data-a="addset" data-e="${ei}">+ Add set</button>${e.sets.some(x=>!x.done)?`<button class="btn small ghost" style="color:var(--mut)" data-a="rmset" data-e="${ei}">Remove last set</button>`:''}</div></div>`;
 }
@@ -495,7 +496,7 @@ function profile(){
  <div class="sec"><h3>Settings</h3></div><div class="card"><label class="chk" style="margin:0"><label style="background:none;padding:0;font-size:15px"><input type="checkbox" data-set="safety"${DB.settings.safety?' checked':''}> Show hernia-repair safety notes</label></label></div>
  ${HAS_COACH?'':'<!--'}<div class="sec"><h3>Coach</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>About you (the coach reads this: body, goals, injuries, limits)<textarea data-set="about" style="min-height:130px">${esc(DB.settings.about||'')}</textarea></label></label>
  ${C.sample?'<p class="sm mut" style="margin:8px 0 0">In claude.ai the coach uses your Claude account.</p>':getKey()?`<div class="row2" style="margin-top:10px;align-items:center"><span class="sm mut">API key saved (…${esc(getKey().slice(-4))})</span><button class="btn small danger" data-a="ckeydel">Remove key</button></div>`:'<p class="sm mut" style="margin:8px 0 0">Add an Anthropic API key on the Coach tab to use the coach in this app.</p>'}</div>${HAS_COACH?'':'-->'}
- <div class="sec"><h3>Backup</h3></div><div class="card"><p class="sm mut" style="margin:0 0 8px">Your data lives only on this device. Copy this text somewhere safe, or paste a backup in and restore.</p><textarea id="bk" style="min-height:90px;font-size:12px">${esc(JSON.stringify(DB))}</textarea><div class="row2" style="margin-top:8px"><button class="btn small" data-a="copy">Copy backup</button><button class="btn small" data-a="restore">Restore</button><span class="sm mut" id="bkmsg" style="align-self:center"></span></div></div>
+ <div class="sec"><h3>Backup</h3></div><div class="card"><p class="sm mut" style="margin:0 0 8px">Your data lives only on this device. Copy this text somewhere safe, or paste a backup in and restore.${CS.ready?' In claude.ai it is also backed up to your Claude account automatically, including a workout in progress.':''}</p><textarea id="bk" style="min-height:90px;font-size:12px">${esc(JSON.stringify(DB))}</textarea><div class="row2" style="margin-top:8px"><button class="btn small" data-a="copy">Copy backup</button><button class="btn small" data-a="restore">Restore</button><span class="sm mut" id="bkmsg" style="align-self:center"></span></div></div>
  <button class="btn danger full" style="margin-top:14px" data-a="reset">Erase all data</button></main>`;
  return h;
 }
@@ -516,8 +517,10 @@ function tabs(){
 }
 function picker(){
  const q=S.q.trim().toLowerCase();
- const groups=LIB.map(([g,items])=>[g,items.filter(n=>n.split('|')[0].toLowerCase().includes(q))]).filter(x=>x[1].length);
- return`<div class="ov" data-a="closepick"><div class="sheet pick" data-stop="1"><div style="display:flex;justify-content:space-between;align-items:center"><h3>Add exercise</h3><button class="btn ghost" data-a="closepick">Close</button></div>
+ const sw=S.picker&&S.picker.swap!=null&&DB.active?DB.active.ex[S.picker.swap]:null,sg0=sw?gName(sw.name):'';
+ const L=sg0?[LIB.find(x=>x[0]===sg0),...LIB.filter(x=>x[0]!==sg0)]:LIB;
+ const groups=L.map(([g,items])=>[g,items.filter(n=>n.split('|')[0].toLowerCase().includes(q))]).filter(x=>x[1].length);
+ return`<div class="ov" data-a="closepick"><div class="sheet pick" data-stop="1"><div style="display:flex;justify-content:space-between;align-items:center"><h3>${sw?'Swap '+esc(sw.name):'Add exercise'}</h3><button class="btn ghost" data-a="closepick">Close</button></div>
  <input id="pq" value="${esc(S.q)}" placeholder="Search exercises" style="width:100%" autocomplete="off">
  <div class="list">${q?`<button class="it" data-a="pickc"><b style="color:var(--acc)">+ Create “${esc(S.q.trim())}”</b><span>Custom</span></button>`:''}
  ${groups.map(([g,items])=>`<div class="g">${g}</div>${items.map(n=>`<button class="it" data-a="pick" data-g="${g}" data-n="${esc(n)}">${esc(n.split('|')[0])}<span>${g}</span></button>`).join('')}`).join('')}
@@ -866,6 +869,79 @@ async function gSend(rid,btn){
   ask('Sent to Garmin',when?`“${r.name}” is in your Garmin workouts and on your calendar for ${d===today?'today':fmtD(when)}. Sync your watch, then start it from the calendar or Training → Workouts.`:`“${r.name}” is in your Garmin workouts. Sync your watch, then find it under Training → Workouts.`,[{label:'OK',cls:'pri'}]);
  }catch(e){ask('Couldn’t send to Garmin',gMsg(e),[{label:'OK',cls:'pri'}])}
 }
+/* ---------- cloud copy (claude.ai only): private per-person backup so a closed page never loses progress ---------- */
+var CS={db:null,uid:null,sent:{},q:Promise.resolve(),t:null,ready:false};
+function cloudPush(now){if(!CS.ready)return;clearTimeout(CS.t);CS.t=setTimeout(cloudFlush,now?0:(DB.active?400:1500))}
+function cloudJob(key,fn){CS.q=CS.q.then(fn).catch(()=>{delete CS.sent[key]})}
+function cloudCore(){const c={...DB};delete c.workouts;delete c.active;delete c.chat;return JSON.stringify(c)}
+function cloudFlush(){
+ if(!CS.ready)return;clearTimeout(CS.t);
+ const base='data/users/'+CS.uid,W=CS.db.collection(base+'/lists/workouts');
+ const d={core:cloudCore(),active:JSON.stringify(DB.active||null)};
+ for(const k of['core','active'])if(CS.sent[k]!==d[k]){const v=d[k];CS.sent[k]=v;cloudJob(k,()=>CS.db.doc(base+'/'+k).set({j:v,t:Date.now()}))}
+ for(const w of DB.workouts){const k='w:'+w.id,v=JSON.stringify(w);if(CS.sent[k]!==v){CS.sent[k]=v;cloudJob(k,()=>W.doc(w.id).set({j:v,t:Date.now()}))}}
+ for(const k of Object.keys(CS.sent))if(k.startsWith('w:')&&!DB.workouts.some(w=>'w:'+w.id===k)){const id=k.slice(2);delete CS.sent[k];CS.q=CS.q.then(()=>W.doc(id).delete()).catch(()=>{})}
+}
+async function cloudInit(){
+ try{
+  if(!window.claude||!window.claude.use)return;
+  const db=await window.claude.use('db');if(!db)return;
+  const us=await window.claude.use('user');const id=us&&await us.id();if(!id)return;
+  CS.db=db;CS.uid=id;const base='data/users/'+id;
+  const P=j=>{try{return JSON.parse(j)}catch(e){return undefined}};
+  const [c,a,ws]=await Promise.all([db.doc(base+'/core').get(),db.doc(base+'/active').get(),db.collection(base+'/lists/workouts').get()]);
+  let changed=false;
+  // finished workouts: union by id
+  const have=new Set(DB.workouts.map(w=>w.id));
+  ws.docs.forEach(s=>{const b=s.data();const w=b&&P(b.j);if(!w||!w.id)return;CS.sent['w:'+w.id]=b.j;if(!have.has(w.id)){DB.workouts.push(w);have.add(w.id);changed=true}});
+  DB.workouts.sort((x,y)=>x.start-y.start);
+  // routines, schedule, settings, protein: newest edit wins
+  if(c.exists){const b=c.data(),rc=P(b.j);if(rc&&Array.isArray(rc.routines)){CS.sent.core=b.j;if((rc.mt||0)>(DB.mt||0)){['routines','schedule','protein','settings','mt'].forEach(k=>{if(rc[k]!==undefined)DB[k]=rc[k]});changed=true}}}
+  // workout in progress
+  if(a.exists){const b=a.data(),ra=P(b.j);CS.sent.active=b.j;
+   if(ra&&ra.id&&!have.has(ra.id)){
+    if(!DB.active){DB.active=ra;changed=true;if(!S.draft&&!S.summary)S.screen='active'}
+    else if(DB.active.id===ra.id&&(ra.mt||0)>(DB.active.mt||0)){DB.active=ra;changed=true}}
+   if(DB.active&&have.has(DB.active.id)){DB.active=null;S.screen=null;changed=true}}
+  try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
+  CS.ready=true;cloudPush(true);
+  if(changed&&!S.draft&&!S.picker&&!S.sheet)render(true);
+ }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')cloudFlush()});
+addEventListener('pagehide',()=>cloudFlush());
+
+/* ---------- recommended weights and exercise swap ---------- */
+const EQ=n=>{n=n.toLowerCase();
+ if(/leg press/.test(n))return 1.7;if(/hack|belt squat|sled/.test(n))return 1.3;
+ if(/dumbbell|goblet|hammer|farmer|suitcase|kettlebell/.test(n))return .4;
+ if(/raise|fly|curl|pushdown|extension|kickback|pec deck|face pull|rear delt|calf/.test(n))return .45;
+ if(/pulldown|cable row|machine|landmine|t-bar/.test(n))return .8;return 1};
+const e1=s=>(+s.w||0)*(1+(+s.r||0)/30);
+function bestE1(name){const P=prevFor(name);return P?Math.max(0,...P.sets.filter(x=>x.k!=='W').map(e1)):0}
+const gName=n=>{const k=nameKey(n);const g=LIB.find(([,it])=>it.some(x=>nameKey(x.split('|')[0])===k));return g?g[0]:''};
+function estimate(e){
+ if(e.bw||!+e.inc&&!e.from)return null;
+ let src=null;
+ if(e.from){const b=bestE1(e.from);if(b)src={b,n:e.from}}
+ if(!src){const g=gName(e.name);const it=g?LIB.find(x=>x[0]===g)[1]:[];
+  for(const x of it){const nm=x.split('|')[0];if(nameKey(nm)===nameKey(e.name)||/bench press \(back-off\)|paused/i.test(nm))continue;const b=bestE1(nm);if(b&&(!src||b/EQ(nm)>src.b/EQ(src.n)))src={b,n:nm}}}
+ if(!src)return null;
+ const reps=+e.hi||10,w=src.b/EQ(src.n)*EQ(e.name)/(1+(reps+2)/30);
+ const st=+e.inc>0?Math.min(+e.inc,2.5):2.5;
+ return{w:Math.max(st,Math.round(w/st)*st),from:src.n};
+}
+function doSwap(i,ne){
+ const A=DB.active,old=A.ex[i];
+ const done=old.sets.filter(x=>x.done),work=old.sets.filter(x=>x.k!=='W');
+ const n=Math.max(1,done.length?work.filter(x=>!x.done).length:work.length);
+ const x={...ne,sets:Array.from({length:n},()=>({k:'N',w:'',r:'',tw:'',tr:'',done:false})),from:old.name};
+ if(done.length){old.sets=done;A.ex.splice(i+1,0,x)}else A.ex.splice(i,1,x);
+ const r=A.rid&&R(A.rid),j=r?r.ex.findIndex(y=>nameKey(y.name)===nameKey(old.name)):-1;
+ if(j>=0)ask('Swapped for today',`Also replace ${old.name} with ${ne.name} in “${r.name}” from now on?`,[
+  {label:'Update routine too',cls:'pri',fn:()=>{const cnt=r.ex[j].sets.filter(s=>s.k!=='W').length||3;r.ex[j]={...ne,id:uid(),sets:Array.from({length:cnt},()=>({k:'N',w:'',r:ne.hi}))}}},
+  {label:'Just today'}]);
+}
 function render(keep){
  if(!Array.isArray(DB.chat))DB.chat=[];if(!HAS_COACH&&S.tab==="coach")S.tab="home";if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
  const y=scrollY;let h;
@@ -938,7 +1014,7 @@ document.addEventListener('click',ev=>{
  case'stype':{const x=A.ex[ei].sets[si];x.k=x.k==='W'?'N':'W';save();render(true);break}
  case'addset':{const e=A.ex[ei],l=e.sets[e.sets.length-1];e.sets.push({k:'N',w:'',r:'',tw:l?l.tw:'',tr:l?l.tr:e.hi,done:false});save();render(true);break}
  case'rmset':{const e=A.ex[ei];for(let i=e.sets.length-1;i>=0;i--)if(!e.sets[i].done){e.sets.splice(i,1);break}save();render(true);break}
- case'exmenu':ask(A.ex[ei].name,'',[{label:'Move up',fn:()=>{if(ei>0)[A.ex[ei-1],A.ex[ei]]=[A.ex[ei],A.ex[ei-1]]}},{label:'Move down',fn:()=>{if(ei<A.ex.length-1)[A.ex[ei+1],A.ex[ei]]=[A.ex[ei],A.ex[ei+1]]}},{label:'Remove exercise',cls:'danger',fn:()=>{A.ex.splice(ei,1)}}]);break;
+ case'exmenu':ask(A.ex[ei].name,'',[{label:'Move up',fn:()=>{if(ei>0)[A.ex[ei-1],A.ex[ei]]=[A.ex[ei],A.ex[ei-1]]}},{label:'Move down',fn:()=>{if(ei<A.ex.length-1)[A.ex[ei+1],A.ex[ei]]=[A.ex[ei],A.ex[ei+1]]}},{label:'Swap exercise',fn:()=>{S.picker={swap:ei};S.q=''}},{label:'Remove exercise',cls:'danger',fn:()=>{A.ex.splice(ei,1)}}]);break;
  case'finish':{const n=A.ex.reduce((s,e)=>s+doneSets(e).length,0);
   if(!n)ask('No sets completed','Tick at least one set, or discard this workout.',[{label:'Discard workout',cls:'danger',fn:()=>{DB.active=null;S.screen=null;T=null}}]);
   else ask('Finish workout?',`${n} completed set${n>1?'s':''} will be saved. Unticked sets are dropped.`,[{label:'Finish and save',cls:'pri',fn:finish}]);break}
@@ -949,6 +1025,7 @@ document.addEventListener('click',ev=>{
  case'addex':S.picker=true;S.q='';render(true);setTimeout(()=>{const p=$('#pq');p&&p.focus()},50);break;
  case'closepick':S.picker=null;render(true);break;
  case'pick':case'pickc':{const e=a==='pick'?fromLib(b.dataset.n,b.dataset.g):mk(S.q.trim(),{});
+  if(S.picker&&S.picker.swap!=null&&A&&!S.draft){const i=S.picker.swap;S.picker=null;doSwap(i,e);save();render(true);break}
   if(S.draft)S.draft.ex.push(e);else if(A)A.ex.push({...e,sets:e.sets.map(x=>({k:x.k,w:'',r:'',tw:x.w,tr:x.r,done:false}))});
   S.picker=null;save();render(true);setTimeout(()=>scrollTo(0,document.body.scrollHeight),30);break}
  case'closesheet':S.sheet=null;render(true);break;
@@ -1002,7 +1079,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f.dataset||!f.data
 document.addEventListener('keydown',ev=>{if(ev.target.id==='cq'&&ev.key==='Enter'&&!ev.shiftKey&&!('ontouchstart' in window)){ev.preventDefault();cSend(ev.target.value)}});
 render();
 gInit();
-cInit();
+cInit();cloudInit();
 try{if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
 </script>

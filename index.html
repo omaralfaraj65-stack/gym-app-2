@@ -260,9 +260,13 @@ const LIB=[
  ['Arms',['Incline Dumbbell Curl','Barbell Curl','Hammer Curl','Preacher Curl','Cable Pushdown','Overhead Triceps Extension','Skull Crusher']],
  ['Legs',['Hack Squat','Belt Squat','Back Squat','Leg Press','Romanian Deadlift','Trap Bar Deadlift','Bulgarian Split Squat|side','Walking Lunge|side','Lying Leg Curl','Seated Leg Curl','Leg Extension','Hip Thrust','Standing Calf Raise','Seated Calf Raise','Tibialis Raise|bw']],
  ['Power',['Box Jump|bw','Broad Jump|bw']],
- ['Core',['Dead Bug|bw,side','Pallof Press|side','Side Plank|bw,side,sec','Bird Dog|bw,side','Plank|bw,sec']]];
+ ['Full body',['Goblet Squat','Dumbbell Romanian Deadlift','Kettlebell Swing','Dumbbell Thruster','Farmer Carry|sec','Suitcase Carry|side,sec','Sled Push|sec']],
+ ['Core',['Dead Bug|bw,side','Pallof Press|side','Side Plank|bw,side,sec','Bird Dog|bw,side','Plank|bw,sec']],
+ ['Mobility',['Cat-Cow|bw','90/90 Hip Switch|bw,side','World\'s Greatest Stretch|bw,side','Half-Kneeling Hip Flexor Stretch|bw,side,sec','Couch Stretch|bw,side,sec','Pigeon Stretch|bw,side,sec','Open Book Rotation|bw,side','Thoracic Extension on Foam Roller|bw','Deep Squat Hold|bw,sec','Ankle Rocks|bw,side','Wall Slides|bw','Band Dislocates|bw','Doorway Pec Stretch|bw,side,sec','Hamstring Floss|bw,side','Child\'s Pose|bw,sec','Glute Bridge|bw']]];
 function fromLib(full,group){
- const[name,fl='']=full.split('|');const f=fl.split(',');const legs=group==='Legs';const core=group==='Core'||group==='Power';
+ const[name,fl='']=full.split('|');const f=fl.split(',');const legs=group==='Legs';const core=group==='Core'||group==='Power';const mob=group==='Mobility';const sec=f.includes('sec');
+ if(mob)return mk(name,{sets:2,lo:sec?30:6,hi:sec?45:10,rest:20,inc:0,bw:true,side:f.includes('side'),sec,note:'Slow and controlled. Breathe out through each rep.'});
+ if(group==='Full body')return mk(name,{sets:3,lo:sec?30:8,hi:sec?40:12,rest:90,inc:legs?5:2.5,side:f.includes('side'),sec,rir:!sec});
  return mk(name,{sets:3,lo:core?8:8,hi:core?10:12,rest:core?60:legs?120:90,inc:legs?5:2.5,bw:f.includes('bw'),side:f.includes('side'),sec:f.includes('sec')});
 }
 function mk(name,o={}){
@@ -271,6 +275,32 @@ function mk(name,o={}){
 }
 
 /* ---------- starting routines (from the user's plan; all editable) ---------- */
+function extraRoutines(){
+ const M=(n,o)=>mk(n,Object.assign({sets:2,rest:20,inc:0,bw:1},o));
+ return[
+ {id:'r5',name:'Full Body',type:'Full body',warm:['5 min easy bike or row','90/90 hip switches, 8 each side','Band pull-aparts, 15','Bodyweight squats, 10','Scap push-ups, 10'],fin:'',ex:[
+  mk('Goblet Squat',{lo:8,hi:10,rest:90,inc:2.5,rir:1}),
+  mk('Dumbbell Bench Press',{lo:8,hi:12,rest:90,inc:2.5,rir:1}),
+  mk('Seated Cable Row',{lo:10,hi:12,rest:90,inc:2.5}),
+  mk('Dumbbell Romanian Deadlift',{lo:8,hi:10,rest:90,inc:2.5,rir:1}),
+  mk('Seated Dumbbell Press',{lo:8,hi:10,rest:90,inc:2,rir:1}),
+  mk('Walking Lunge',{sets:2,lo:10,hi:12,rest:75,inc:2.5,side:1}),
+  mk('Hammer Curl',{sets:2,lo:10,hi:12,rest:60,inc:2}),
+  mk('Farmer Carry',{lo:30,hi:40,rest:75,inc:2.5,sec:1,note:'Stand tall, brace lightly, keep breathing. Weight is per hand.'}),
+  mk('Dead Bug',{sets:2,lo:8,hi:8,rest:45,bw:1,side:1})]},
+ {id:'r6',name:'Mobility',type:'Mobility',warm:['3–5 min easy walk or bike'],fin:'',ex:[
+  M('Cat-Cow',{lo:8,hi:10,note:'Gentle range only. Breathe out as you round.'}),
+  M('90/90 Hip Switch',{lo:6,hi:8,side:1}),
+  M('World\'s Greatest Stretch',{lo:4,hi:5,side:1}),
+  M('Half-Kneeling Hip Flexor Stretch',{lo:30,hi:45,side:1,sec:1,note:'Squeeze the back glute. Don’t arch your lower back.'}),
+  M('Open Book Rotation',{lo:6,hi:8,side:1}),
+  M('Thoracic Extension on Foam Roller',{lo:8,hi:10,note:'Upper back only, hands behind head.'}),
+  M('Deep Squat Hold',{lo:30,hi:45,sec:1,note:'Hold a rack or post for balance.'}),
+  M('Ankle Rocks',{lo:10,hi:10,side:1}),
+  M('Wall Slides',{lo:8,hi:10}),
+  M('Doorway Pec Stretch',{lo:30,hi:30,side:1,sec:1}),
+  M('Child\'s Pose',{lo:45,hi:60,sec:1,note:'Slow breaths into your back.'})]}];
+}
 function seed(){
  const WL=['90/90 hip switches, 10 each side','Couch stretch, 45s each side','Ankle rocks, 10 each side','Band pull-aparts, 15','Dead hang, 30s'];
  const WU=['Band pull-aparts, 15','Band dislocates, 10','Thoracic rotations, 8 each side','Dead hang, 30s','Scap push-ups, 10'];
@@ -311,6 +341,7 @@ function seed(){
   mk('Incline Dumbbell Curl',{lo:10,hi:12,rest:60,inc:2.5}),
   mk('Overhead Triceps Extension',{lo:10,hi:12,rest:60,inc:2.5}),
   mk('Cable Pushdown',{sets:2,lo:12,hi:15,rest:60,inc:2.5})]}];
+ R.push(...extraRoutines());
  const sch=[{r:'r1',n:''},{r:'r2',n:''},{r:'',n:'Outdoor walk'},{r:'r3',n:''},{r:'r4',n:''},{r:'',n:'Optional: easy run or long walk'},{r:'',n:''}];
  return{routines:R,schedule:sch};
 }
@@ -322,6 +353,8 @@ let DB=null;
 try{const r=localStorage.getItem(KEY);if(r)DB=JSON.parse(r)}catch(e){}
 if(!DB||!Array.isArray(DB.routines)){const s=seed();DB={routines:s.routines,schedule:s.schedule,workouts:[],active:null,protein:{},settings:{start:monday(today),safety:true}}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+DB.settings=DB.settings||{};
+if(!DB.settings.v3){const have=new Set(DB.routines.map(r=>r.name.trim().toLowerCase())),ids=new Set(DB.routines.map(r=>r.id));extraRoutines().forEach(r=>{if(have.has(r.name.toLowerCase()))return;if(ids.has(r.id))r.id=uid();DB.routines.push(r)});DB.settings.v3=1}
 save();
 
 let S={tab:'home',screen:DB.active?'active':null,sel:today,draft:null,sheet:null,picker:null,q:'',summary:null};
@@ -421,7 +454,7 @@ function editor(){
  const D=S.draft;
  let h=topbar(D.isNew?'New routine':'Edit routine','<button class="btn pri small" data-a="saver">Save</button>','<button class="btn ghost" data-a="cancelr">Cancel</button>');
  h+=`<main class="col ed"><input data-rf="name" value="${esc(D.name)}" placeholder="Routine name, e.g. Push Day" style="width:100%;font-size:22px;font-weight:800;background:transparent;padding:6px 0;margin-bottom:8px">
- <div class="opts" style="margin:0 0 12px"><label>Type (for schedule rules)<select data-rf="type">${['Upper','Lower','Full body','Other'].map(t=>`<option${D.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Cardio after (optional)<input data-rf="fin" value="${esc(D.fin||'')}" placeholder="e.g. 20 min incline walk"></label></div>
+ <div class="opts" style="margin:0 0 12px"><label>Type (for schedule rules)<select data-rf="type">${['Upper','Lower','Full body','Mobility','Other'].map(t=>`<option${D.type===t?' selected':''}>${t}</option>`).join('')}</select></label><label>Cardio after (optional)<input data-rf="fin" value="${esc(D.fin||'')}" placeholder="e.g. 20 min incline walk"></label></div>
  <label class="opts" style="display:grid;margin:0 0 14px"><label>Warm-up checklist, one per line<textarea data-rf="warm" placeholder="Band pull-aparts, 15">${esc((D.warm||[]).join('\n'))}</textarea></label></label>`;
  h+=D.ex.map((e,ei)=>{let pi=0;return`<div class="ex"><div class="nm" style="align-items:center"><input class="nmin" data-ef="${ei},name" value="${esc(e.name)}" aria-label="Exercise name"><button class="x" data-a="mv" data-e="${ei}" data-d="-1" aria-label="Move up">↑</button><button class="x" data-a="mv" data-e="${ei}" data-d="1" aria-label="Move down">↓</button><button class="x" data-a="delex" data-e="${ei}" aria-label="Remove exercise">✕</button></div>
  <div class="er sm mut" style="font-weight:600"><span style="text-align:center">Set</span><span style="text-align:center">${e.bw?'—':'kg'}</span><span style="text-align:center">${e.sec?'Sec':'Reps'}</span><span></span></div>

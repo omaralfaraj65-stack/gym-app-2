@@ -384,7 +384,7 @@ function proteinCard(){
 function active(){
  const A=DB.active,b=block(today);
  const sets=A.ex.reduce((a,e)=>a+doneSets(e).length,0);
- let h=topbar('Log workout','<button class="btn small" data-a="tocoach">Coach</button><button class="btn pri small" data-a="finish">Finish</button>','<button class="btn ghost" data-a="min" aria-label="Minimise">⌄</button>');
+ let h=topbar('Log workout',(HAS_COACH?'<button class="btn small" data-a="tocoach">Coach</button>':'')+'<button class="btn pri small" data-a="finish">Finish</button>','<button class="btn ghost" data-a="min" aria-label="Minimise">⌄</button>');
  h+=`<main class="col"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(A.name)}</h2>${b.deload?'<span class="chip warn">Deload · half sets</span>':''}</div>
  <div class="astats"><div><span>Duration</span><b class="elapsed" style="color:var(--acc)">${clock(Date.now()-A.start)}</b></div><div><span>Volume</span><b>${Math.round(vol(A)).toLocaleString()} kg</b></div><div><span>Sets</span><b>${sets}</b></div></div>`;
  if(DB.settings.safety)h+=`<div class="safety" style="margin-top:10px"><b>Stop and see a GP if you notice a bulge, pain or pressure near the scar.</b><details><summary>Hernia-repair rules</summary><ul><li>No max-effort attempts except the planned bench single</li><li>Keep 2–3 reps in reserve on big lifts</li><li>Exhale during the effort</li><li>No sit-ups or crunches</li></ul></details></div>`;
@@ -459,8 +459,8 @@ function profile(){
  ${issues.length?`<div class="safety" style="margin:8px 0 0"><b>Schedule rules</b><ul>${issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<p class="sm mut" style="margin:4px 0 0">No back-to-back leg or upper days, and cardio only after upper days. Looks good.</p>'}</div>
  <div class="sec"><h3>Training block</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>Block start (Monday)<input type="date" data-set="start" value="${esc(DB.settings.start)}"></label></label><p class="sm mut" style="margin:8px 0 0">6 training weeks, then a deload week at half the sets.</p></div>
  <div class="sec"><h3>Settings</h3></div><div class="card"><label class="chk" style="margin:0"><label style="background:none;padding:0;font-size:15px"><input type="checkbox" data-set="safety"${DB.settings.safety?' checked':''}> Show hernia-repair safety notes</label></label></div>
- <div class="sec"><h3>Coach</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>About you (the coach reads this: body, goals, injuries, limits)<textarea data-set="about" style="min-height:130px">${esc(DB.settings.about||'')}</textarea></label></label>
- ${C.sample?'<p class="sm mut" style="margin:8px 0 0">In claude.ai the coach uses your Claude account.</p>':getKey()?`<div class="row2" style="margin-top:10px;align-items:center"><span class="sm mut">API key saved (…${esc(getKey().slice(-4))})</span><button class="btn small danger" data-a="ckeydel">Remove key</button></div>`:'<p class="sm mut" style="margin:8px 0 0">Add an Anthropic API key on the Coach tab to use the coach in this app.</p>'}</div>
+ ${HAS_COACH?'':'<!--'}<div class="sec"><h3>Coach</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>About you (the coach reads this: body, goals, injuries, limits)<textarea data-set="about" style="min-height:130px">${esc(DB.settings.about||'')}</textarea></label></label>
+ ${C.sample?'<p class="sm mut" style="margin:8px 0 0">In claude.ai the coach uses your Claude account.</p>':getKey()?`<div class="row2" style="margin-top:10px;align-items:center"><span class="sm mut">API key saved (…${esc(getKey().slice(-4))})</span><button class="btn small danger" data-a="ckeydel">Remove key</button></div>`:'<p class="sm mut" style="margin:8px 0 0">Add an Anthropic API key on the Coach tab to use the coach in this app.</p>'}</div>${HAS_COACH?'':'-->'}
  <div class="sec"><h3>Backup</h3></div><div class="card"><p class="sm mut" style="margin:0 0 8px">Your data lives only on this device. Copy this text somewhere safe, or paste a backup in and restore.</p><textarea id="bk" style="min-height:90px;font-size:12px">${esc(JSON.stringify(DB))}</textarea><div class="row2" style="margin-top:8px"><button class="btn small" data-a="copy">Copy backup</button><button class="btn small" data-a="restore">Restore</button><span class="sm mut" id="bkmsg" style="align-self:center"></span></div></div>
  <button class="btn danger full" style="margin-top:14px" data-a="reset">Erase all data</button></main>`;
  return h;
@@ -475,8 +475,10 @@ function summary(){
  <button class="btn pri full" style="margin-top:14px" data-a="closesum">Done</button></main>`;
  return h;
 }
+const HAS_COACH=!!window.claude;
 function tabs(){
- return`<nav class="tabs"><div class="col">${[['home','Workout','work'],['coach','Coach','coach'],['ins','Insights','ins'],['hist','History','hist'],['prof','Profile','prof']].map(([k,l,i])=>`<button data-a="tab" data-t="${k}" aria-current="${S.tab===k}">${ICON[i]}${l}</button>`).join('')}</div></nav>`;
+ const T=[['home','Workout','work'],['coach','Coach','coach'],['ins','Insights','ins'],['hist','History','hist'],['prof','Profile','prof']].filter(t=>HAS_COACH||t[0]!=='coach');
+ return`<nav class="tabs"><div class="col" style="grid-template-columns:repeat(${T.length},minmax(0,1fr))">${T.map(([k,l,i])=>`<button data-a="tab" data-t="${k}" aria-current="${S.tab===k}">${ICON[i]}${l}</button>`).join('')}</div></nav>`;
 }
 function picker(){
  const q=S.q.trim().toLowerCase();
@@ -752,7 +754,7 @@ function coach(){
 }
 
 function render(keep){
- if(!Array.isArray(DB.chat))DB.chat=[];if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
+ if(!Array.isArray(DB.chat))DB.chat=[];if(!HAS_COACH&&S.tab==="coach")S.tab="home";if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
  const y=scrollY;let h;
  if(S.summary)h=summary();
  else if(S.draft)h=editor();

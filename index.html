@@ -222,6 +222,7 @@ details[open].card>summary::after{content:"Hide"}
 .composer textarea{min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:11px 16px;line-height:1.35}
 .composer .btn{border-radius:22px}
 .tabs button{font-size:10.5px}
+.zb{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-top:12px;background:var(--card2)}.card .tile{background:var(--card2);border:0}.zb i{display:block;height:100%}.zl{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12px;color:var(--mut)}.zl i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
 </style>
 </head><body>
 
@@ -373,7 +374,7 @@ function home(){
  if(sel===today&&r){const ad=gAdvice();if(ad)h+=`<div style="margin-top:10px">${adviceCard(ad,true)}</div>`}
  h+=proteinCard();
  h+=`<div class="sec"><h3>Routines</h3><button class="btn ghost" data-a="newr">+ New routine</button></div>`;
- h+=DB.routines.map(r=>`<div class="card rc"><div class="top"><h3>${esc(r.name)}</h3><span class="chip">${esc(r.type)}</span></div><p class="prev" style="margin:0">${esc(r.ex.map(e=>e.name).join(', ')||'No exercises yet')}</p><div class="act"><button class="btn pri" data-a="start" data-r="${r.id}">Start routine</button><button class="btn" data-a="edit" data-r="${r.id}">Edit</button></div></div>`).join('')||'<div class="empty">No routines yet. Create your first split.</div>';
+ h+=DB.routines.map(r=>`<div class="card rc"><div class="top"><h3>${esc(r.name)}</h3><span class="chip">${esc(r.type)}</span></div><p class="prev" style="margin:0">${esc(r.ex.map(e=>e.name).join(', ')||'No exercises yet')}</p><div class="act"><button class="btn pri" data-a="start" data-r="${r.id}">Start routine</button><button class="btn" data-a="edit" data-r="${r.id}">Edit</button>${G.status==='live'?`<button class="btn" data-a="gsend" data-r="${r.id}" title="Send to Garmin watch">⌚ Watch</button>`:''}</div></div>`).join('')||'<div class="empty">No routines yet. Create your first split.</div>';
  h+=`<button class="btn full" style="margin-top:4px" data-a="start" data-r="">Start empty workout</button></main>`;
  return h;
 }
@@ -441,7 +442,7 @@ function history(){
  h+=DB.workouts.slice().reverse().map(w=>{const sets=w.ex.reduce((a,e)=>a+doneSets(e).length,0);
   return`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><div><h3>${esc(w.name)}</h3><div class="sm mut">${esc(new Date(w.start).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'}))}</div></div><button class="x" data-a="wmenu" data-w="${w.id}" aria-label="Workout options">⋯</button></div>
   <div class="astats" style="padding:10px 0"><div><span>Time</span><b>${dur(w.end-w.start)}</b></div><div><span>Volume</span><b>${Math.round(vol(w)).toLocaleString()} kg</b></div><div><span>Sets</span><b>${sets}</b></div></div>
-  ${w.ex.map(e=>{const d=doneSets(e).filter(x=>x.k!=='W');const best=d.length?(e.bw?d.reduce((a,x)=>+x.r>+a.r?x:a):d.reduce((a,x)=>(+x.w*+x.r>+a.w*+a.r?x:a))):null;
+  ${gmLine(w)}${w.ex.map(e=>{const d=doneSets(e).filter(x=>x.k!=='W');const best=d.length?(e.bw?d.reduce((a,x)=>+x.r>+a.r?x:a):d.reduce((a,x)=>(+x.w*+x.r>+a.w*+a.r?x:a))):null;
    return`<div class="hw"><span><b>${doneSets(e).length} × </b>${esc(e.name)}</span><span class="mut">${best?(e.bw?esc(best.r)+(e.sec?'s':' reps'):esc(best.w)+' kg × '+esc(best.r)):''}</span></div>`}).join('')}
   ${w.note?`<p class="sm mut" style="margin:8px 0 0">${esc(w.note)}</p>`:''}</div>`}).join('');
  return h+'</main>';
@@ -471,7 +472,7 @@ function summary(){
  let h=topbar('Workout complete');
  h+=`<main class="col"><div class="done-h"><div class="mut">${esc(w.name)}</div><div class="big">Nice work</div></div>
  <div class="tiles"><div class="tile"><b>${dur(w.end-w.start)}</b><span>Duration</span></div><div class="tile"><b>${Math.round(vol(w)).toLocaleString()}</b><span>Volume (kg)</span></div><div class="tile"><b>${w.ex.reduce((a,e)=>a+doneSets(e).length,0)}</b><span>Sets</span></div></div>
- ${prs.length?`<div class="card" style="margin-top:10px"><h3>New personal records</h3>${prs.map(p=>`<div class="hw">🏆 ${esc(p)}</div>`).join('')}</div>`:''}
+ ${gmCard(w)}${prs.length?`<div class="card" style="margin-top:10px"><h3>New personal records</h3>${prs.map(p=>`<div class="hw">🏆 ${esc(p)}</div>`).join('')}</div>`:''}
  <button class="btn pri full" style="margin-top:14px" data-a="closesum">Done</button></main>`;
  return h;
 }
@@ -515,7 +516,7 @@ function gWatch(){
    else{const c=ev.error&&ev.error.code;if(AUTHZ.includes(c))gSet(k,{data:null,err:ev.error});else gSet(k,{err:ev.error})}
   },{cache:{staleTime:20*60e3,gcTime:12*3600e3}}));
  });
- gRefresh();
+ gRefresh();setTimeout(()=>gMatch(),300);
 }
 async function gConnect(){
  G.status='loading';G.connErr='';render(true);
@@ -616,8 +617,9 @@ function insights(){
  h+=gSec('sleep','Lifting vs recovery',()=>{const n=gSleep(),hv=gHrv(),st=gStats();const rows=Array.from({length:7},(_,i)=>addD(today,i-6)).reverse().map(s=>{const wo=doneOn(s),sl=n.find(x=>x.date===addD(s,1)),hr=hv.find(x=>x.date===addD(s,1)),sp=st.find(x=>x.date===s);
    return`<tr><td>${esc(pd(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</td><td>${wo.length?esc(wo.map(w=>w.name).join(', ')):'<span class="mut">–</span>'}</td><td>${sl?sl.sleep_hours.toFixed(1)+' h':'–'}</td><td>${hr?esc(hr.last_night_avg_hrv_ms):'–'}</td><td>${sp&&sp.steps!=null?sp.steps.toLocaleString():'–'}</td></tr>`}).join('');
   return`<p class="sm mut" style="margin:4px 0 8px">Your logged workouts next to the night of sleep and HRV that followed.</p><div class="scroll"><table class="tb"><thead><tr><th>Day</th><th>Workout</th><th>Sleep after</th><th>HRV after</th><th>Steps</th></tr></thead><tbody>${rows}</tbody></table></div>`});
+ h+=gmInsights();
  const at=Math.max(0,...Object.values(G.sec).map(s=>s&&s.at||0));
- h+=`<p class="sm mut" style="text-align:center">${at?'Garmin data from '+new Date(at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}. Read live from your account, never stored in the app.</p></main>`;
+ h+=`<p class="sm mut" style="text-align:center">${at?'Garmin data from '+new Date(at).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):''}. Readiness, sleep and HRV are read live and not stored. Watch stats for a matched workout are saved with that workout.</p></main>`;
  return h;
 }
 
@@ -753,6 +755,84 @@ function coach(){
  return h;
 }
 
+/* ---------- Garmin: match logged workouts to watch activities, send routines to the watch ---------- */
+const GM={busy:false,msg:''};
+const gTs=s=>{const m=String(s||'').match(/(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d):(\d\d)/);return m?new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():NaN};
+const num=v=>v==null||v===''||isNaN(+v)?null:+v;
+function gmRender(){if(!S.draft&&!S.picker&&!S.sheet&&S.screen!=='active')render(true)}
+async function gDetail(a){
+ const g={id:a.id,name:a.name||'',type:a.type||'',avg:num(a.avg_hr_bpm),max:num(a.max_hr_bpm),cal:num(a.calories),dur:num(a.duration_seconds)};
+ try{const d=(await G.mcp.callTool(GS,'get_activity',{activity_id:a.id})).payload||{};
+  Object.assign(g,{min:num(d.min_hr_bpm),te:num(d.training_effect),ate:num(d.anaerobic_training_effect),lab:d.training_effect_label||'',load:num(d.training_load),mod:num(d.moderate_intensity_minutes),vig:num(d.vigorous_intensity_minutes),bb:num(d.body_battery_impact)})}catch(e){}
+ try{const z=(await G.mcp.callTool(GS,'get_activity_hr_in_timezones',{activity_id:a.id})).payload;
+  if(Array.isArray(z))g.z=z.filter(x=>x&&x.zoneNumber!=null).map(x=>({n:+x.zoneNumber,s:+x.secsInZone||0,lo:num(x.zoneLowBoundary)}))}catch(e){}
+ return g;
+}
+async function gMatch(force){
+ if(G.status!=='live'||!G.mcp||GM.busy)return;
+ const now=Date.now(),cut=now-14*864e5;
+ const todo=DB.workouts.filter(w=>!w.gm&&w.end&&w.start>cut&&(force||!w.gmAt||now-w.gmAt>10*60e3));
+ if(!todo.length)return;
+ GM.busy=true;GM.msg='';gmRender();
+ try{
+  const r=await G.mcp.callTool(GS,'get_activities_by_date',{start_date:ymd(new Date(Math.min(...todo.map(w=>w.start)))),end_date:ymd(new Date()),page_size:100});
+  const list=r.payload&&Array.isArray(r.payload.activities)?r.payload.activities:[];
+  const acts=list.map(a=>{const s=gTs(a.start_time);return{a,s,e:s+(+a.duration_seconds||0)*1000}}).filter(x=>!isNaN(x.s));
+  const used=new Set(DB.workouts.flatMap(w=>[w.gm&&String(w.gm.id),...(w.gmSkip||[])]).filter(Boolean));
+  for(const w of todo){
+   w.gmAt=Date.now();let best=null,bo=0;
+   for(const x of acts){if(used.has(String(x.a.id)))continue;
+    const o=Math.min(w.end+20*60e3,x.e)-Math.max(w.start-20*60e3,x.s);
+    const sc=o+(x.a.type==='strength_training'?36e5:0);
+    if(o>0&&sc>bo){bo=sc;best=x}}
+   if(best){used.add(String(best.a.id));w.gm=await gDetail(best.a)}
+  }
+  save();
+ }catch(e){GM.msg=gMsg(e)}
+ GM.busy=false;gmRender();
+}
+const teTxt=g=>g.lab?g.lab.toLowerCase().replace(/_/g,' ').replace(/^./,c=>c.toUpperCase()):'';
+const ZC=['#8e8e93','#3b82f6','#22c55e','#f59e0b','#ef4444'];
+function gmZones(g){
+ if(!g.z||!g.z.length)return'';const t=g.z.reduce((a,x)=>a+x.s,0);if(!t)return'';
+ return`<div class="zb">${g.z.map(x=>x.s?`<i style="width:${x.s/t*100}%;background:${ZC[(x.n-1)%5]}"></i>`:'').join('')}</div>
+ <div class="zl">${g.z.map(x=>`<span><i style="background:${ZC[(x.n-1)%5]}"></i>Z${x.n} ${Math.round(x.s/60)}m</span>`).join('')}</div>`;
+}
+function gmCard(w){
+ const g=w.gm;
+ if(!g){
+  if(G.status!=='live')return'';
+  return`<div class="card" style="margin-top:10px"><h3>Garmin</h3><p class="sm mut" style="margin:6px 0 10px">${GM.busy?'Looking for your watch activity…':(GM.msg?esc(GM.msg):'No matching watch activity yet. Save the Strength activity on your watch and let it sync, then check again.')}</p>${GM.busy?'':'<button class="btn small" data-a="gmatch">Check Garmin</button>'}</div>`;
+ }
+ const tile=(v,l)=>`<div class="tile"><b>${v==null?'–':v}</b><span>${l}</span></div>`;
+ return`<div class="card" style="margin-top:10px"><div class="gh"><h3>From your watch</h3><span class="sm mut">${esc(g.name||'Activity')}</span></div>
+ <div class="tiles" style="margin-top:8px">${tile(g.avg,'Avg HR')}${tile(g.max,'Max HR')}${tile(g.cal!=null?Math.round(g.cal):null,'Calories')}</div>
+ ${g.te!=null||g.load!=null?`<div class="tiles" style="margin-top:8px">${tile(g.te!=null?g.te.toFixed(1):null,'Aerobic TE')}${tile(g.ate!=null?g.ate.toFixed(1):null,'Anaerobic TE')}${tile(g.load!=null?Math.round(g.load):null,'Load')}</div>`:''}
+ ${gmZones(g)}
+ ${teTxt(g)||g.bb!=null||g.vig!=null?`<p class="sm mut" style="margin:10px 0 0">${[teTxt(g)&&'Main benefit: '+esc(teTxt(g)),g.bb!=null&&'Body Battery '+(g.bb>0?'+':'')+g.bb,(g.mod!=null||g.vig!=null)&&`${(g.mod||0)+2*(g.vig||0)} intensity min`].filter(Boolean).join(' · ')}</p>`:''}</div>`;
+}
+const gmLine=w=>w.gm?`<div class="sm mut" style="margin:-4px 0 6px">⌚ ${[w.gm.avg!=null&&w.gm.avg+' avg bpm',w.gm.max!=null&&w.gm.max+' max',w.gm.cal!=null&&Math.round(w.gm.cal)+' kcal',w.gm.ate!=null&&'TE '+(w.gm.te??0).toFixed(1)+'/'+w.gm.ate.toFixed(1)].filter(Boolean).join(' · ')}</div>`:'';
+function gmInsights(){
+ const ws=DB.workouts.filter(w=>w.gm).slice(-8).reverse();
+ const body=ws.length?`<div class="scroll"><table class="tb"><thead><tr><th>Day</th><th>Workout</th><th>Avg/Max HR</th><th>kcal</th><th>Load</th></tr></thead><tbody>${ws.map(w=>`<tr><td>${esc(new Date(w.start).toLocaleDateString(undefined,{weekday:'short',day:'numeric'}))}</td><td>${esc(w.name)}</td><td>${w.gm.avg??'–'}/${w.gm.max??'–'}</td><td>${w.gm.cal!=null?Math.round(w.gm.cal):'–'}</td><td>${w.gm.load!=null?Math.round(w.gm.load):'–'}</td></tr>`).join('')}</tbody></table></div>`
+  :'<p class="sm mut" style="margin:4px 0 0">Start a Strength activity on your watch while you log a workout here. After it syncs, heart rate, calories and training effect are added to that workout.</p>';
+ return`<div class="card"><div class="gh"><h3>Lifting sessions from your watch</h3>${GM.busy?'<span class="sm mut">Checking…</span>':''}</div>${body}</div>`;
+}
+const nextFor=rid=>{for(let i=0;i<14;i++){const d=addD(today,i);if(schedFor(d).r===rid)return d}return''};
+async function gSend(rid,btn){
+ const r=R(rid);if(!r||!G.mcp)return;
+ if(!r.ex.length){ask('Nothing to send','Add exercises to this routine first.',[]);return}
+ const dl=block(today).deload;
+ const ex=r.ex.map(e=>{let n=e.sets.filter(x=>x.k!=='W').length||1;if(dl)n=Math.ceil(n/2);return{name:e.name+(e.sec?' (seconds)':''),sets:n,reps:parseInt(e.hi)||parseInt(e.lo)||10,rest_seconds:+e.rest||90}});
+ if(btn){btn.disabled=true;btn.textContent='Sending…'}
+ try{
+  const p=(await G.mcp.callTool(GS,'create_strength_workout',{name:r.name+(dl?' (deload)':''),exercises:ex})).payload||{};
+  const id=p.workoutId??p.workout_id??p.id??(p.workout&&(p.workout.workoutId??p.workout.id));
+  const d=nextFor(rid);let when='';
+  if(id!=null&&!isNaN(+id)&&d){try{await G.mcp.callTool(GS,'schedule_workout',{workout_id:+id,calendar_date:d});when=d}catch(e){}}
+  ask('Sent to Garmin',when?`“${r.name}” is in your Garmin workouts and on your calendar for ${d===today?'today':fmtD(when)}. Sync your watch, then start it from the calendar or Training → Workouts.`:`“${r.name}” is in your Garmin workouts. Sync your watch, then find it under Training → Workouts.`,[{label:'OK',cls:'pri'}]);
+ }catch(e){ask('Couldn’t send to Garmin',gMsg(e),[{label:'OK',cls:'pri'}])}
+}
 function render(keep){
  if(!Array.isArray(DB.chat))DB.chat=[];if(!HAS_COACH&&S.tab==="coach")S.tab="home";if(DB.settings.about==null)DB.settings.about=DEFAULT_ABOUT;
  const y=scrollY;let h;
@@ -763,6 +843,7 @@ function render(keep){
  if(S.picker)h+=picker();
  if(S.sheet)h+=sheet();
  $('#app').innerHTML=h;
+ if((S.tab==='hist'||S.tab==='ins')&&!S.summary&&!S.draft&&S.screen!=='active')setTimeout(()=>gMatch(),0);
  if(keep)scrollTo(0,y);
  drawT();
 }
@@ -778,7 +859,7 @@ function startWorkout(rid){
 function finish(){
  const A=DB.active;A.end=Date.now();
  A.ex=A.ex.map(e=>({...e,sets:e.sets.filter(x=>x.done).map(({tw,tr,...x})=>x)})).filter(e=>e.sets.length);
- DB.workouts.push(A);DB.active=null;S.screen=null;S.summary=A.id;T=null;save();render();scrollTo(0,0);
+ DB.workouts.push(A);DB.active=null;S.screen=null;S.summary=A.id;T=null;save();render();scrollTo(0,0);setTimeout(()=>gMatch(true),500);
 }
 function ask(title,text,actions){S.sheet={title,text,actions};render(true)}
 
@@ -840,6 +921,8 @@ document.addEventListener('click',ev=>{
  case'closesheet':S.sheet=null;render(true);break;
  case'sheetact':{const f=S.sheet.actions[+b.dataset.i].fn;S.sheet=null;f&&f();save();if(!S.summary)render(true);break}
  case'newr':S.draft={id:uid(),name:'',type:'Upper',warm:[],fin:'',ex:[],isNew:true};render();scrollTo(0,0);break;
+ case'gmatch':gMatch(true);break;
+ case'gsend':gSend(b.dataset.r,b);break;
  case'edit':S.draft=clone(R(b.dataset.r));render();scrollTo(0,0);break;
  case'cancelr':S.draft=null;render();break;
  case'saver':{const D=S.draft;D.name=D.name.trim()||'Untitled routine';const isNew=D.isNew;delete D.isNew;
@@ -850,7 +933,7 @@ document.addEventListener('click',ev=>{
  case'etype':{const x=S.draft.ex[ei].sets[si];x.k=x.k==='W'?'N':'W';render(true);break}
  case'eaddset':{const e=S.draft.ex[ei],l=e.sets[e.sets.length-1];e.sets.push({k:'N',w:l&&l.k!=='W'?l.w:'',r:l&&l.k!=='W'?l.r:e.hi});render(true);break}
  case'edelset':S.draft.ex[ei].sets.splice(si,1);render(true);break;
- case'wmenu':{const id=b.dataset.w;ask('Workout','',[{label:'Delete workout',cls:'danger',fn:()=>{DB.workouts=DB.workouts.filter(w=>w.id!==id)}}]);break}
+ case'wmenu':{const id=b.dataset.w,wk=DB.workouts.find(w=>w.id===id);ask('Workout','',[...(wk&&wk.gm?[{label:'Unlink watch activity',fn:()=>{(wk.gmSkip=wk.gmSkip||[]).push(String(wk.gm.id));wk.gm=null;wk.gmAt=Date.now()}}]:[]),{label:'Delete workout',cls:'danger',fn:()=>{DB.workouts=DB.workouts.filter(w=>w.id!==id)}}]);break}
  case'prot':DB.protein[today]=Math.max(0,(DB.protein[today]||0)+ +b.dataset.n);save();render(true);break;
  case'copy':{const t=$('#bk');t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(()=>$('#bkmsg').textContent='Copied',()=>$('#bkmsg').textContent='Selected, copy it manually');break}
  case'restore':try{const o=JSON.parse($('#bk').value);if(!o||!Array.isArray(o.routines)||!Array.isArray(o.workouts))throw 0;DB=Object.assign({protein:{},active:null,settings:{start:monday(today),safety:true}},o);save();render();$('#bkmsg').textContent='Restored'}catch(e){$('#bkmsg').textContent='Not a valid backup'}break;

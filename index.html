@@ -356,12 +356,18 @@ function seed(){
 /* ---------- storage ---------- */
 const KEY='splitlog.v2';
 const today=ymd(new Date());
-let DB=null;
+let DB=null,FRESH=false;
 try{const r=localStorage.getItem(KEY);if(r)DB=JSON.parse(r)}catch(e){}
-if(!DB||!Array.isArray(DB.routines)){const s=seed();DB={routines:s.routines,schedule:s.schedule,workouts:[],active:null,protein:{},settings:{start:monday(today),safety:true}}}
+if(!DB||!Array.isArray(DB.routines)){FRESH=true;const s=seed();DB={routines:s.routines,schedule:s.schedule,workouts:[],active:null,protein:{},settings:{start:monday(today),safety:true}}}
 const save=()=>{DB.mt=Date.now();if(DB.active)DB.active.mt=DB.mt;try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){};cloudPush()};
 DB.settings=DB.settings||{};
 if(!DB.settings.v3){const have=new Set(DB.routines.map(r=>r.name.trim().toLowerCase())),ids=new Set(DB.routines.map(r=>r.id));extraRoutines().forEach(r=>{if(have.has(r.name.toLowerCase()))return;if(ids.has(r.id))r.id=uid();DB.routines.push(r)});DB.settings.v3=1}
+if(!DB.settings.v4){const fr=(id,nm)=>DB.routines.find(x=>x.id===id)||DB.routines.find(x=>x.name.trim().toLowerCase()===nm);const has=(rt,n)=>rt.ex.some(e=>nameKey(e.name)===nameKey(n));const after=(rt,ref,e)=>{const i=rt.ex.findIndex(x=>nameKey(x.name)===nameKey(ref));rt.ex.splice(i>=0?i+1:rt.ex.length,0,e)};const ch=[];
+ const c=fr('r2','chest day');if(c){if(!has(c,'Seated Cable Row')){after(c,'T-Bar Row',mk('Seated Cable Row',{lo:10,hi:12,rest:90,inc:2.5}));ch.push('Chest Day: + Seated Cable Row 3×10–12')}if(!has(c,'Hammer Curl')){c.ex.push(mk('Hammer Curl',{lo:10,hi:12,rest:60,inc:2}));ch.push('Chest Day: + Hammer Curl 3×10–12')}if(!has(c,'Face Pull')){c.ex.push(mk('Face Pull',{sets:2,lo:15,hi:15,rest:45,inc:2.5,note:'Elbows high, pull to your forehead. Shoulder health.'}));ch.push('Chest Day: + Face Pull 2×15')}}
+ const s4=fr('r4','shoulders & arms');if(s4){if(!has(s4,'Cable Lateral Raise')){after(s4,'Lateral Raise',mk('Cable Lateral Raise',{lo:12,hi:15,rest:60,inc:2.5}));ch.push('Shoulders & Arms: + Cable Lateral Raise 3×12–15')}const ic=s4.ex.find(e=>nameKey(e.name)==='incline dumbbell curl');if(ic&&ic.sets.filter(x=>x.k!=='W').length<4){const l=ic.sets[ic.sets.length-1];ic.sets.push({k:'N',w:l?l.w:'',r:l?l.r:ic.hi});ch.push('Shoulders & Arms: Incline Dumbbell Curl now 4 sets')}}
+ const l2=fr('r3','legs 2');if(l2&&!has(l2,'Farmer Carry')){after(l2,'Seated Calf Raise',mk('Farmer Carry',{lo:30,hi:40,rest:75,inc:2.5,sec:1,note:'Moderate weight per hand. Stand tall, brace lightly, keep breathing.'}));ch.push('Legs 2: + Farmer Carry 3×30–40 s')}
+ const mo=DB.routines.find(x=>x.type==='Mobility'||x.name.trim().toLowerCase()==='mobility');if(mo&&!DB.schedule.some(d=>d.r===mo.id)&&DB.schedule[6]&&!DB.schedule[6].r){DB.schedule[6].r=mo.id;ch.push('Sunday: Mobility (20 min) added to your schedule')}
+ if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=ch}DB.settings.v4=1}
 try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -373,7 +379,7 @@ function block(s){let d=diff(DB.settings.start,s);if(d<0)d=0;const w=Math.floor(
 const doneOn=s=>DB.workouts.filter(w=>ymd(new Date(w.start))===s);
 const doneSets=e=>e.sets.filter(x=>x.done);
 const vol=w=>w.ex.reduce((a,e)=>a+(e.bw?0:doneSets(e).reduce((b,x)=>b+(+x.w||0)*(+x.r||0)*(e.each?2:1),0)),0);
-const nameKey=n=>n.trim().toLowerCase();
+function nameKey(n){return n.trim().toLowerCase()}
 function prevFor(name,before){
  for(let i=DB.workouts.length-1;i>=0;i--){const w=DB.workouts[i];if(before&&w.start>=before)continue;const e=w.ex.find(x=>nameKey(x.name)===nameKey(name));if(e){const d=doneSets(e);if(d.length)return{w,e,sets:d}}}
  return null;
@@ -413,6 +419,7 @@ function home(){
  else h+=`<h3>${esc(sd.n?sd.n.replace(/^Optional: /,''):'Rest day')}</h3><p class="prev">${sd.n.startsWith('Optional')?'Optional. Keep it easy.':'Recovery is where you grow.'}</p><button class="btn full" data-a="start" data-r="">Start empty workout</button>`;
  h+=`</div>`;
  if(sel===today&&r){const ad=gAdvice();if(ad)h+=`<div style="margin-top:10px">${adviceCard(ad,true)}</div>`}
+ if(DB.settings.upd&&DB.settings.upd.length)h+=`<div class="card" style="margin-top:10px;border-color:var(--acc)"><div class="gh"><h3>Your program was updated</h3><button class="btn small ghost" data-a="updok">Got it</button></div><p class="sm mut" style="margin:0 0 6px">More back, side-delt, biceps and grip work for width and arms, plus mobility for longevity. Edit any routine to change it back.</p><ul class="tkl">${DB.settings.upd.map(x=>`<li class="up">${esc(x)}</li>`).join('')}</ul></div>`;
  h+=proteinCard();
  h+=`<div class="sec"><h3>Routines</h3><button class="btn ghost" data-a="newr">+ New routine</button></div>`;
  h+=DB.routines.map(r=>`<div class="card rc"><div class="top"><h3>${esc(r.name)}</h3><span class="chip">${esc(r.type)}</span></div><p class="prev" style="margin:0">${esc(r.ex.map(e=>e.name).join(', ')||'No exercises yet')}</p><div class="act"><button class="btn pri" data-a="start" data-r="${r.id}">Start routine</button><button class="btn" data-a="edit" data-r="${r.id}">Edit</button>${G.status==='live'?`<button class="btn" data-a="gsend" data-r="${r.id}" title="Send to Garmin watch">⌚ Watch</button>`:''}</div></div>`).join('')||'<div class="empty">No routines yet. Create your first split.</div>';
@@ -1205,6 +1212,7 @@ document.addEventListener('click',ev=>{
  case'act':S.act=b.dataset.id;render();scrollTo(0,0);break;
  case'actback':S.act=null;render();scrollTo(0,0);break;
  case'wdask':{const w=DB.workouts.find(x=>x.id===b.dataset.w);S.wd=null;S.tab='coach';render();if(w)cSend(`Give me an in-depth analysis of my ${w.name} workout on ${new Date(w.start).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}: what went well, what to change next session, and how it fits my progress and goals.`);break}
+ case'updok':delete DB.settings.upd;save();render(true);break;
  case'closesum':S.summary=null;S.tab='home';render();scrollTo(0,0);break;
  case't15':if(T){T.end=Math.max(T.end,Date.now())+15000;T.total+=15;T.doneAt=null;drawT()}break;
  case'tskip':T=null;drawT();break;

@@ -230,6 +230,7 @@ details[open].card>summary::after{content:"Hide"}
 em.up,em.dn,em.mut{font-style:normal;font-weight:700}em.up{color:var(--ok)}em.dn{color:var(--red)}em.mut{color:var(--mut)}
 .arow{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:var(--ink);font:inherit;cursor:pointer}.arow small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
 td.fast{color:var(--ok);font-weight:700}td.slow{color:var(--warm);font-weight:700}.hcard{cursor:pointer}
+.rx{background:var(--accbg);border-radius:12px;padding:10px 12px;margin:8px 0 6px}.rxm{font-size:15px;color:var(--ink)}.rxm b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--acc)}.rxm span{font-weight:700}.rxs{font-size:12.5px;color:var(--mut);margin-top:3px}
 </style>
 </head><body>
 
@@ -457,8 +458,9 @@ function active(){
  const A=DB.active,b=block(today);
  const sets=A.ex.reduce((a,e)=>a+doneSets(e).length,0);
  let h=topbar('Log workout',(HAS_COACH?'<button class="btn small" data-a="tocoach">Coach</button>':'')+'<button class="btn pri small" data-a="finish">Finish</button>','<button class="btn ghost" data-a="min" aria-label="Minimise">⌄</button>');
- h+=`<main class="col"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(A.name)}</h2>${b.deload?'<span class="chip warn">Deload · half sets</span>':''}</div>
+ h+=`<main class="col"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 style="margin:0">${esc(A.name)}</h2><span class="chip ${b.deload?'warn':'acc'}">${b.deload?'Deload · half sets':'Week '+b.w+' · '+PH(b.w).n}</span></div>
  <div class="astats"><div><span>Duration</span><b class="elapsed" style="color:var(--acc)">${clock(Date.now()-A.start)}</b></div><div><span>Volume</span><b>${Math.round(vol(A)).toLocaleString()} kg</b></div><div><span>Sets</span><b>${sets}</b></div></div>`;
+ if(!b.deload||true){const ph=PH(b.w);h+=`<div class="sm mut" style="margin:2px 0 0"><b style="color:var(--ink)">${ph.n} phase.</b> ${esc(ph.d)} Grey numbers in each set are today’s targets: tick to accept them, or type what you did.</div>`}
  if(DB.settings.safety)h+=`<div class="safety" style="margin-top:10px"><b>Stop and see a GP if you notice a bulge, pain or pressure near the scar.</b><details><summary>Hernia-repair rules</summary><ul><li>No max-effort attempts except the planned bench single</li><li>Keep 2–3 reps in reserve on big lifts</li><li>Exhale during the effort</li><li>No sit-ups or crunches</li></ul></details></div>`;
  {const ad=gAdvice();if(ad)h+=adviceCard(ad);}
  if(A.warm&&A.warm.length)h+=`<details class="card"${A.warmDone.filter(Boolean).length<A.warm.length?' open':''}><summary>Warm-up · 10 min <span class="mut sm" style="font-weight:500;margin-left:auto;margin-right:10px">${A.warmDone.filter(Boolean).length}/${A.warm.length}</span></summary><ul class="wu">${A.warm.map((t,i)=>`<li><label><input type="checkbox" data-wu="${i}"${A.warmDone[i]?' checked':''}> ${esc(t)}</label></li>`).join('')}</ul></details>`;
@@ -469,21 +471,50 @@ function active(){
  <button class="btn danger full" style="margin-top:6px" data-a="discard">Discard workout</button></main>`;
  return h;
 }
+/* ---------- athlete-style prescription: exact targets, phase, tempo, cues, warm-up ramp ---------- */
+function PH(w){return w>=7?{n:'Deload',iso:'3+',d:'Half the sets at the same weights. Recover, move well, leave fresh.'}:w<=2?{n:'Accumulate',iso:'2',d:'Build volume with clean, controlled reps.'}:w<=4?{n:'Build',iso:'1–2',d:'Push the weights up while reps stay crisp.'}:{n:'Peak',iso:'1',d:'Heaviest weeks of the block. Big lifts still stop 2–3 reps short.'}}
+const isPower=e=>/jump|throw|slam/i.test(e.name);
+const tempoT=e=>isPower(e)?'Explosive, full reset':e.sec?'Steady, keep breathing':e.rir?'2 s down, drive up':'2 s down, 1 s squeeze';
+function rirT(e){if(isPower(e))return'Stop before speed drops';if(e.sec)return'';if(e.rir||+e.hi<=5)return'2–3 reps in reserve';return PH(block(today).w).iso+' reps in reserve'}
+const CUES=[[/jump/i,'Max intent, land soft and quiet, step down, reset each rep.'],[/bench|chest press|push up/i,'Shoulder blades pinned, feet planted, bar to lower chest, exhale as you press.'],[/landmine|overhead press|shoulder press|dumbbell press|thruster/i,'Ribs down, glutes tight, exhale as you press.'],[/split squat|lunge/i,'Torso tall, front knee over mid-foot, push through the front heel.'],[/hack|squat|leg press/i,'Brace lightly, knees over toes, 2 s down, drive through mid-foot, exhale up.'],[/romanian|deadlift|hip thrust|swing|glute bridge/i,'Hips back, neutral spine, weight close. Exhale at the top, don’t lean back.'],[/leg curl/i,'Hips pinned, 3 s lowering, full stretch.'],[/calf|tibialis/i,'Full stretch with a 1 s pause at the bottom, rise high.'],[/row|pulldown|pull up/i,'Lead with the elbows, squeeze the shoulder blades, no torso swing.'],[/lateral raise|rear delt|face pull/i,'Lead with the elbows, stop at shoulder height, 3 s down.'],[/fly|pec deck/i,'Soft elbows, big stretch, squeeze the chest together.'],[/curl/i,'Elbows still, full stretch at the bottom, no swinging.'],[/pushdown|triceps|skull/i,'Elbows pinned, full lockout, slow return.'],[/carry/i,'Tall posture, short quick steps, keep breathing.'],[/dead bug|bird dog|plank|pallof/i,'Ribs down, slow and controlled, breathe out through each rep.']];
+const cueT=e=>{const c=CUES.find(([re])=>re.test(e.name));return c?c[1]:''};
+function tgtReps(e,P,sg){
+ const lo=+e.lo||8,hi=+e.hi||lo,ws=e.sets.filter(x=>x.k!=='W'),n=ws.length||1;
+ if(!ws.length)return[lo];
+ if(!P||!+e.inc&&!e.bw||sg&&(sg.t==='up'||sg.t==='hold'))return ws.map(()=>lo);
+ const pw=P.sets.filter(x=>x.k!=='W');
+ return Array.from({length:n},(_,i)=>{const p=pw[Math.min(i,pw.length-1)];return Math.min(hi,Math.max(lo,(+(p&&p.r)||lo)+1))});
+}
+function rxBlock(e,ei,A,P,sg,es,TR){
+ const ws=e.sets.filter(x=>x.k!=='W');
+ const fw=ws.find(x=>x.tw!==''&&x.tw!=null);
+ const W=e.bw?null:(sg?sg.w:(P?Math.max(0,...P.sets.filter(x=>x.k!=='W').map(x=>+x.w||0)):(fw?+fw.tw:(es?es.w:null))));
+ const same=TR.every(v=>v===TR[0]);
+ const reps=(same?TR[0]:TR.join('/'))+(e.sec?' s':'');
+ const rest=e.rest>=60?Math.floor(e.rest/60)+':'+String(e.rest%60).padStart(2,'0'):e.rest+'s';
+ let ramp='';
+ const firstHeavy=A.ex.findIndex(x=>x.rir&&!x.bw&&!x.sets.some(y=>y.k==='W'));
+ if(ei===firstHeavy&&W>=30){const st=[[.4,8],[.6,5],[.8,3]].map(([f,r])=>`${kg(Math.max(20,Math.round(W*f/2.5)*2.5))}×${r}`);ramp=`<div class="meta"><b>Warm-up ramp</b> (not logged): ${st.join(' · ')}, then rest 2 min.</div>`}
+ const c=cueT(e);
+ return`<div class="rx"><div class="rxm"><b>${ws.length||1} × ${esc(reps)}</b>${W?` <span>@ ${kg(W)} kg</span>`:''}${e.side?' <span>each side</span>':''}${e.each?' <span>(kg per side)</span>':''}</div>
+ <div class="rxs">${[rirT(e),tempoT(e),'rest '+rest+(e.ss&&A.ex[ei+1]?' after the pair':'')].filter(Boolean).join(' · ')}</div>
+ <div class="rxs">${isPower(e)?'Quality over quantity: every rep fast and full.':e.lo==e.hi&&!+e.inc?'Fixed prescription.':`Range ${e.lo==e.hi?e.lo:e.lo+'–'+e.hi}${e.sec?' s':' reps'}. ${e.bw?'Hit the top on every set, then make it harder.':'Hit the top on every set and the weight goes up next time.'}`}</div></div>
+ ${c?`<div class="meta"><b>Cue:</b> ${esc(c)}</div>`:''}${ramp}`;
+}
 function exBlock(e,ei,A){
- const P=prevFor(e.name),sg=suggest(e,P),g=gateInfo(e),hasT=e.sets.some(x=>x.k!=='W'&&x.tw!==''&&x.tw!=null),es=!P&&!hasT?estimate(e):null;
+ const P=prevFor(e.name),sg=suggest(e,P),g=gateInfo(e),hasT=e.sets.some(x=>x.k!=='W'&&x.tw!==''&&x.tw!=null),es=!P&&!hasT?estimate(e):null,TR=tgtReps(e,P,sg);
  let pi=0;
  const rows=e.sets.map((x,si)=>{
   const isW=x.k==='W';const n=isW?'W':(++pi);
   const pv=P?(isW?P.sets.filter(y=>y.k==='W'):P.sets.filter(y=>y.k!=='W'))[isW?e.sets.slice(0,si).filter(y=>y.k==='W').length:pi-1]:null;
   const pvt=pv?(e.bw?`${pv.r}${e.sec?'s':''}`:`${pv.w} kg × ${pv.r}`):'—';
   const phw=isW?x.tw:(sg?kg(sg.w):(pv?pv.w:(x.tw||(es?kg(es.w):''))));
-  const phr=isW?x.tr:(x.tr||e.hi);
+  const phr=isW?x.tr:(TR[pi-1]??x.tr??e.hi);
   return`<div class="sr${e.bw?' bw':''}${x.done?' dn':''}"><button class="sl${isW?' w':''}" data-a="stype" data-e="${ei}" data-s="${si}" aria-label="Set type">${n}</button><span class="pv">${esc(pvt)}</span>${e.bw?'':`<input inputmode="decimal" data-ai="${ei},${si},w" value="${esc(x.w)}" placeholder="${esc(phw)}" aria-label="kg">`}<input inputmode="numeric" data-ai="${ei},${si},r" value="${esc(x.r)}" placeholder="${esc(phr)}" aria-label="${e.sec?'seconds':'reps'}"><button class="tk" data-a="tick" data-e="${ei}" data-s="${si}" aria-pressed="${!!x.done}" aria-label="Complete set">${ICON.tick}</button></div>`}).join('');
  const range=e.lo==e.hi?e.lo:`${e.lo}–${e.hi}`;
  return`<div class="ex"><div class="nm"><h3>${esc(e.name)}</h3><button class="x" data-a="exmenu" data-e="${ei}" aria-label="Exercise options">⋯</button></div>
- <div class="meta">${range} ${e.sec?'sec':(range==1?'rep':'reps')}${e.side?' each side':''}${e.each?' · kg per side':''}${e.rir?' · 2–3 reps in reserve, exhale on effort':''}</div>
  ${e.ss&&A.ex[ei+1]?`<div class="meta" style="color:var(--acc);font-weight:600">Superset with ${esc(A.ex[ei+1].name)}: alternate sets, rest after both.</div>`:''}${ei>0&&A.ex[ei-1].ss?`<div class="meta" style="color:var(--acc);font-weight:600">Superset with ${esc(A.ex[ei-1].name)}</div>`:''}${e.note?`<div class="meta">${esc(e.note)}</div>`:''}
- <div class="rt"><span>⏱ Rest ${e.rest>=60?Math.floor(e.rest/60)+'min'+(e.rest%60?' '+e.rest%60+'s':''):e.rest+'s'}${e.ss&&A.ex[ei+1]?' after the pair':''}</span></div>
+ ${rxBlock(e,ei,A,P,sg,es,TR)}
  ${sg?`<span class="pill ${sg.t}">${esc(sg.m)}</span> `:''}${es?`<span class="pill eq">Suggested start ${kg(es.w)} kg, based on your ${esc(es.from)}</span> `:''}${g?`<span class="pill ${g.ok?'up':'lock'}">${esc(g.m)}</span>`:''}
  <div class="st"><div class="sr h${e.bw?' bw':''}"><span>Set</span><span>Previous</span>${e.bw?'':`<span>kg</span>`}<span>${e.sec?'Sec':'Reps'}</span><span>✓</span></div>${rows}</div>
  <div class="exf"><button class="btn small" data-a="addset" data-e="${ei}">+ Add set</button>${e.sets.some(x=>!x.done)?`<button class="btn small ghost" style="color:var(--mut)" data-a="rmset" data-e="${ei}">Remove last set</button>`:''}</div></div>`;

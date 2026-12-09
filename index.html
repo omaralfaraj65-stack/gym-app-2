@@ -539,7 +539,7 @@ const GQ=()=>[
  ['stats','get_stats_range',{start_date:addD(today,-13),end_date:today}],
  ['weight','get_weigh_ins',{start_date:addD(today,-29),end_date:today}]];
 const AUTHZ=['needs_reauth','server_not_connected','selection_required','blocked_by_policy','approval_required','not_in_manifest','held_export','not_granted','capability_disabled','capability_removed','consent_required'];
-function gMsg(e){const c=e&&e.code||'upstream_error';
+function gMsg(e){const c=e&&e.code||'upstream_error';if(/no .*(data )?found/i.test(e&&e.message||''))return'Nothing from Garmin for this yet. It appears after your watch syncs.';
  return({needs_reauth:'Garmin needs reconnecting: claude.ai Settings → Connectors.',server_not_connected:'Add the Garmin connector in claude.ai Settings → Connectors.',selection_required:'Choose which Garmin connector to use when claude.ai asks.',approval_required:'Garmin access needs your approval.',not_in_manifest:'Garmin access is turned off for this page.',consent_required:'Garmin access needs your approval.',blocked_by_policy:'This Garmin data is not available here.',held_export:(e.message||'Garmin can’t be reached from this view.'),response_too_large:'Garmin sent more data than the page can take.',tool_error:'Garmin reported a problem: '+(e.message||'no details')})[c]||'Garmin didn’t answer. Try Refresh in a moment.';}
 let gT=null;
 function gRefresh(){clearTimeout(gT);gT=setTimeout(()=>{if(!S.draft&&!S.picker&&!S.sheet&&!S.summary&&S.screen!=='active'&&(S.tab==='ins'||S.tab==='home'))render(true)},80)}
@@ -557,7 +557,9 @@ function gWatch(){
 async function gConnect(){
  G.status='loading';G.connErr='';render(true);
  try{const r=await G.mcp.callTool(GS,'get_training_readiness',{date:today});gSet('ready',{data:r.payload,at:Date.now(),err:null});gWatch()}
- catch(e){const c=e&&e.code;G.status=(c==='not_in_manifest'||c==='approval_required'||c==='consent_required')?'denied':'ask';G.connErr=gMsg(e);render(true)}
+ catch(e){const c=e&&e.code;
+  if(c&&!AUTHZ.includes(c)&&c!=='unavailable'){gSet('ready',{data:null,at:Date.now(),err:null});gWatch();return}
+  G.status=(c==='not_in_manifest'||c==='approval_required'||c==='consent_required')?'denied':'ask';G.connErr=gMsg(e);render(true)}
 }
 async function gInit(){
  try{G.mcp=window.claude&&window.claude.use?await window.claude.use('mcp'):null}catch(e){G.mcp=null}

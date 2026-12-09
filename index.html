@@ -386,6 +386,8 @@ if(!DB.settings.v5){const fr=(id,nm)=>DB.routines.find(x=>x.id===id)||DB.routine
  const s4=fr('r4','shoulders & arms');if(s4){const before=estMin(s4);ss(s4,'Incline Dumbbell Curl','Overhead Triceps Extension','Shoulders & Arms: Curl + Overhead Triceps superset');ss(s4,'Cable Lateral Raise','Rear Delt Fly','Shoulders & Arms: Cable Lateral + Rear Delt superset');if(before!==estMin(s4))ch.push(`Shoulders & Arms: about ${before} → ${estMin(s4)} min, plus cardio`)}
  const mo=DB.routines.find(x=>x.type==='Mobility'||x.name.trim().toLowerCase()==='mobility');if(mo)mo.ex.forEach(e=>{if(e.sec)sets(e,1)});
  if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v5=1}
+if(!DB.settings.v6){const ch=[];DB.routines.forEach(rt=>{const f=finMin(rt.fin);if(!f)return;const room=Math.max(0,70-estMin(rt));if(f>room){const n=Math.max(5,Math.floor(room/5)*5);const nf=rt.fin.replace(/(\d+)(\s*[–-]\s*\d+)?(\s*min)/i,n+'$3');ch.push(`${rt.name}: cardio ${rt.fin} → ${nf} (about ${estMin(rt)+n} min total)`);rt.fin=nf}});
+ if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v6=1}
 try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -398,6 +400,8 @@ const doneOn=s=>DB.workouts.filter(w=>ymd(new Date(w.start))===s);
 const doneSets=e=>e.sets.filter(x=>x.done);
 const vol=w=>w.ex.reduce((a,e)=>a+(e.bw?0:doneSets(e).reduce((b,x)=>b+(+x.w||0)*(+x.r||0)*(e.each?2:1),0)),0);
 function nameKey(n){return n.trim().toLowerCase()}
+function finMin(f){const m=String(f||'').match(/(\d+)(?:\s*[–-]\s*(\d+))?\s*min/i);return m?+(m[2]||m[1]):0}
+function totMin(r){return estMin(r)+finMin(r.fin)}
 function estMin(r){let m=(r.warm||[]).length*1.2;r.ex.forEach((e,i)=>{const W=e.sets.filter(x=>x.k==='W').length,N=e.sets.filter(x=>x.k!=='W').length;if(!N&&!W)return;const mob=!+e.inc&&e.bw&&+e.rest<=20;const work=e.sec?(+e.hi||30)/60*(e.side?2:1):(e.side?1.3:0.75);const rest=e.ss&&r.ex[i+1]?0.25:(+e.rest||60)/60;m+=W*2+N*(work+rest)-rest+(mob?0.3:(e.ss?0.3:1))});return Math.round(m/5)*5}
 function prevFor(name,before){
  for(let i=DB.workouts.length-1;i>=0;i--){const w=DB.workouts[i];if(before&&w.start>=before)continue;const e=w.ex.find(x=>nameKey(x.name)===nameKey(name));if(e){const d=doneSets(e);if(d.length)return{w,e,sets:d}}}
@@ -438,10 +442,10 @@ function home(){
  else h+=`<h3>${esc(sd.n?sd.n.replace(/^Optional: /,''):'Rest day')}</h3><p class="prev">${sd.n.startsWith('Optional')?'Optional. Keep it easy.':'Recovery is where you grow.'}</p><button class="btn full" data-a="start" data-r="">Start empty workout</button>`;
  h+=`</div>`;
  if(sel===today&&r){const ad=gAdvice();if(ad)h+=`<div style="margin-top:10px">${adviceCard(ad,true)}</div>`}
- if(DB.settings.upd&&DB.settings.upd.length)h+=`<div class="card" style="margin-top:10px;border-color:var(--acc)"><div class="gh"><h3>Your program was updated</h3><button class="btn small ghost" data-a="updok">Got it</button></div><p class="sm mut" style="margin:0 0 6px">More back, side-delt, biceps and grip work for width and arms, plus mobility for longevity. Sessions are now about an hour. Edit any routine to change it back.</p><ul class="tkl">${DB.settings.upd.map(x=>`<li class="up">${esc(x)}</li>`).join('')}</ul></div>`;
+ if(DB.settings.upd&&DB.settings.upd.length)h+=`<div class="card" style="margin-top:10px;border-color:var(--acc)"><div class="gh"><h3>Your program was updated</h3><button class="btn small ghost" data-a="updok">Got it</button></div><p class="sm mut" style="margin:0 0 6px">More back, side-delt, biceps and grip work for width and arms, plus mobility for longevity. Every session now fits in 70 minutes including cardio. Edit any routine to change it back.</p><ul class="tkl">${DB.settings.upd.map(x=>`<li class="up">${esc(x)}</li>`).join('')}</ul></div>`;
  h+=proteinCard();
  h+=`<div class="sec"><h3>Routines</h3><button class="btn ghost" data-a="newr">+ New routine</button></div>`;
- h+=DB.routines.map(r=>`<div class="card rc"><div class="top"><h3>${esc(r.name)}</h3><span style="display:flex;gap:6px"><span class="chip">~${estMin(r)} min${r.fin?' + cardio':''}</span><span class="chip">${esc(r.type)}</span></span></div><p class="prev" style="margin:0">${esc(r.ex.map(e=>e.name).join(', ')||'No exercises yet')}</p><div class="act"><button class="btn pri" data-a="start" data-r="${r.id}">Start routine</button><button class="btn" data-a="edit" data-r="${r.id}">Edit</button>${G.status==='live'?`<button class="btn" data-a="gsend" data-r="${r.id}" title="Send to Garmin watch">⌚ Watch</button>`:''}</div></div>`).join('')||'<div class="empty">No routines yet. Create your first split.</div>';
+ h+=DB.routines.map(r=>`<div class="card rc"><div class="top"><h3>${esc(r.name)}</h3><span style="display:flex;gap:6px"><span class="chip">~${totMin(r)} min</span><span class="chip">${esc(r.type)}</span></span></div><p class="prev" style="margin:0">${esc(r.ex.map(e=>e.name).join(', ')||'No exercises yet')}</p><div class="act"><button class="btn pri" data-a="start" data-r="${r.id}">Start routine</button><button class="btn" data-a="edit" data-r="${r.id}">Edit</button>${G.status==='live'?`<button class="btn" data-a="gsend" data-r="${r.id}" title="Send to Garmin watch">⌚ Watch</button>`:''}</div></div>`).join('')||'<div class="empty">No routines yet. Create your first split.</div>';
  h+=`<button class="btn full" style="margin-top:4px" data-a="start" data-r="">Start empty workout</button></main>`;
  return h;
 }
@@ -499,7 +503,7 @@ function editor(){
  <label>Add when top of range hit<select data-ef="${ei},inc">${[0,1,2,2.5,5].map(v=>`<option value="${v}"${+e.inc===v?' selected':''}>${v?'+'+v+' kg':'No auto increase'}</option>`).join('')}</select></label></div>
  <div class="chk">${[['bw','Bodyweight'],['side','Each side'],['sec','Timed'],['each','kg per side'],['rir','2–3 RIR tag'],['ss','Superset with next']].map(([k,l])=>`<label><input type="checkbox" data-ec="${ei},${k}"${e[k]?' checked':''}> ${l}</label>`).join('')}</div>
  <input data-ef="${ei},note" value="${esc(e.note)}" placeholder="Note (cues, alternatives)" style="width:100%;margin-top:10px"></div>`}).join('');
- h+=`<p class="sm mut" style="text-align:center;margin:4px 0 10px">Estimated session: about ${estMin(D)} min including warm-up${D.fin?', plus cardio':''}.</p><button class="btn full" style="background:var(--accbg);color:var(--acc)" data-a="addex">+ Add exercise</button>
+ h+=`<p class="sm mut" style="text-align:center;margin:4px 0 10px">Estimated session: about ${totMin(D)} min including warm-up${D.fin&&finMin(D.fin)?` and ${finMin(D.fin)} min cardio`:''}${totMin(D)>70?'. Over your 70 min limit.':''}</p><button class="btn full" style="background:var(--accbg);color:var(--acc)" data-a="addex">+ Add exercise</button>
  ${D.isNew?'':'<button class="btn danger full" style="margin-top:20px" data-a="delr">Delete routine</button>'}</main>`;
  return h;
 }

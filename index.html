@@ -231,6 +231,7 @@ em.up,em.dn,em.mut{font-style:normal;font-weight:700}em.up{color:var(--ok)}em.dn
 .arow{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:var(--ink);font:inherit;cursor:pointer}.arow small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
 td.fast{color:var(--ok);font-weight:700}td.slow{color:var(--warm);font-weight:700}.hcard{cursor:pointer}
 .rx{background:var(--accbg);border-radius:12px;padding:10px 12px;margin:8px 0 6px}.rxm{font-size:15px;color:var(--ink)}.rxm b{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--acc)}.rxm span{font-weight:700}.rxs{font-size:12.5px;color:var(--mut);margin-top:3px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card2);border-radius:10px;padding:3px;gap:3px}.seg button{border:0;background:none;padding:8px;border-radius:8px;font:inherit;font-size:14px;font-weight:600;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0002}
 </style>
 </head><body>
 
@@ -266,7 +267,7 @@ const LIB=[
  ['Back',['Lat Pulldown','Pull Up|bw','T-Bar Row','Barbell Row','Seated Cable Row','Single Arm Dumbbell Row','Face Pull','Dead Hang|bw,sec']],
  ['Shoulders',['Seated Dumbbell Press','Landmine Press','Overhead Press (Barbell)','Lateral Raise','Cable Lateral Raise','Rear Delt Fly']],
  ['Arms',['Incline Dumbbell Curl','Barbell Curl','Hammer Curl','Preacher Curl','Cable Pushdown','Overhead Triceps Extension','Skull Crusher']],
- ['Legs',['Hack Squat','Belt Squat','Back Squat','Leg Press','Romanian Deadlift','Trap Bar Deadlift','Bulgarian Split Squat|side','Walking Lunge|side','Lying Leg Curl','Seated Leg Curl','Leg Extension','Hip Thrust','Standing Calf Raise','Seated Calf Raise','Tibialis Raise|bw']],
+ ['Legs',['Hack Squat','Belt Squat','Dumbbell Step-Up|side','Reverse Lunge|side','Back Squat','Leg Press','Romanian Deadlift','Trap Bar Deadlift','Bulgarian Split Squat|side','Walking Lunge|side','Lying Leg Curl','Seated Leg Curl','Leg Extension','Hip Thrust','Standing Calf Raise','Seated Calf Raise','Tibialis Raise|bw']],
  ['Power',['Box Jump|bw','Broad Jump|bw']],
  ['Full body',['Goblet Squat','Dumbbell Romanian Deadlift','Kettlebell Swing','Dumbbell Thruster','Farmer Carry|sec','Suitcase Carry|side,sec','Sled Push|sec']],
  ['Core',['Dead Bug|bw,side','Pallof Press|side','Side Plank|bw,side,sec','Bird Dog|bw,side','Plank|bw,sec']],
@@ -389,13 +390,31 @@ if(!DB.settings.v5){const fr=(id,nm)=>DB.routines.find(x=>x.id===id)||DB.routine
  if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v5=1}
 if(!DB.settings.v6){const ch=[];DB.routines.forEach(rt=>{const f=finMin(rt.fin);if(!f)return;const room=Math.max(0,70-estMin(rt));if(f>room){const n=Math.max(5,Math.floor(room/5)*5);const nf=rt.fin.replace(/(\d+)(\s*[–-]\s*\d+)?(\s*min)/i,n+'$3');ch.push(`${rt.name}: cardio ${rt.fin} → ${nf} (about ${estMin(rt)+n} min total)`);rt.fin=nf}});
  if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v6=1}
+if(!DB.settings.v7){const ch=[];const fr=(id,nm)=>DB.routines.find(x=>x.id===id)||DB.routines.find(x=>x.name.trim().toLowerCase()===nm);
+ const sw=(rt,old,nw,o)=>{if(!rt)return;const i=rt.ex.findIndex(e=>nameKey(e.name)===nameKey(old));if(i<0)return;const e=rt.ex[i],n=e.sets.filter(x=>x.k!=='W').length||3;rt.ex[i]=Object.assign(mk(nw,Object.assign({sets:n},o)),{from:old});ch.push(`${rt.name}: ${old} → ${nw}`)};
+ sw(fr('r1','legs 1'),'Hack Squat','Belt Squat',{lo:8,hi:10,rest:120,inc:5,rir:1,note:'No spinal loading. No belt squat? Leg Press with feet a little higher.'});
+ sw(fr('r5','full body'),'Goblet Squat','Dumbbell Step-Up',{lo:8,hi:10,rest:75,inc:2,side:1,note:'Knee-height box. Drive through the whole front foot, control the way down.'});
+ const O=['r1','r2','r3','r4'].filter(id=>DB.routines.some(x=>x.id===id));
+ if(O.length&&!DB.rot){DB.rot={on:true,order:O,start:today,off:'Rest day: walk or Mobility'};ch.push('Schedule: now one day on, one day off, rotating Legs 1 → Chest Day → Legs 2 → Shoulders & Arms')}
+ if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v7=1}
 try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 let S={tab:'home',screen:DB.active?'active':null,sel:today,draft:null,sheet:null,picker:null,q:'',summary:null};
 const R=id=>DB.routines.find(r=>r.id===id);
 const wdx=s=>(pd(s).getDay()+6)%7;
-const schedFor=s=>DB.schedule[wdx(s)]||{r:'',n:''};
+function rotOn(){return DB.rot&&DB.rot.on&&Array.isArray(DB.rot.order)&&DB.rot.order.filter(id=>R(id)).length>0}
+function schedFor(s){
+ if(!rotOn())return DB.schedule[wdx(s)]||{r:'',n:''};
+ const O=DB.rot.order.filter(id=>R(id)),off={r:'',n:DB.rot.off||'Rest day: walk or Mobility'};
+ const inRot=w=>O.includes(w.rid);
+ if(s<today){const d=DB.workouts.filter(w=>ymd(new Date(w.start))===s&&inRot(w));return d.length?{r:d[d.length-1].rid,n:''}:off}
+ const L=DB.workouts.filter(w=>inRot(w)&&ymd(new Date(w.start))<=today).sort((a,b)=>a.start-b.start).pop();
+ let nd,ni;
+ if(L){const ld=ymd(new Date(L.start));if(ld===today&&s===today)return{r:L.rid,n:''};nd=ld===today?addD(today,2):(addD(ld,2)>today?addD(ld,2):today);ni=(O.indexOf(L.rid)+1)%O.length}
+ else{nd=DB.rot.start>today?DB.rot.start:today;ni=0}
+ if(s<nd)return off;const k=diff(nd,s);return k%2?off:{r:O[(ni+k/2)%O.length],n:''};
+}
 function block(s){let d=diff(DB.settings.start,s);if(d<0)d=0;const w=Math.floor(d/7);return{b:Math.floor(w/7)+1,w:w%7+1,deload:w%7===6}}
 const doneOn=s=>DB.workouts.filter(w=>ymd(new Date(w.start))===s);
 const doneSets=e=>e.sets.filter(x=>x.done);
@@ -424,6 +443,7 @@ function gateInfo(e){
  return{ok:true,m:`${e.gate.w} kg attempt allowed today${last?` · last on ${fmtD(last)}`:''}`};
 }
 function ruleIssues(){
+ if(rotOn()){const out=[];DB.rot.order.forEach(id=>{const r=R(id);if(r&&r.type==='Lower'&&r.fin)out.push(`${r.name}: cardio is set after a lower day`)});const O=DB.rot.order.filter(id=>R(id));O.forEach((id,i)=>{const a=R(id).type,b=R(O[(i+1)%O.length]).type;if(O.length>1&&(a==='Upper'||a==='Lower')&&a===b)out.push(`${R(id).name} and ${R(O[(i+1)%O.length]).name} are both ${a.toLowerCase()} days in a row`)});return out}
  const t=DB.schedule.map(d=>d.r&&R(d.r)?R(d.r).type:'');const out=[];
  for(let i=0;i<7;i++){const a=t[i],b=t[(i+1)%7];if((a==='Upper'||a==='Lower')&&a===b)out.push(`${DAYS[i]} and ${DAYS[(i+1)%7]} are both ${a.toLowerCase()} days`)}
  DB.schedule.forEach((d,i)=>{const r=d.r&&R(d.r);if(r&&r.type==='Lower'&&r.fin)out.push(`${DAYS[i]}: cardio is set after a lower day`)});
@@ -436,11 +456,11 @@ function blockChip(){const b=block(today);return b.deload?'<span class="chip war
 function home(){
  const mon=monday(today);const sel=S.sel,sd=schedFor(sel),r=sd.r&&R(sd.r),done=doneOn(sel);
  let h=topbar('Workout',blockChip());
- h+=`<main class="col"><div class="week">${DAYS.map((d,i)=>{const s=addD(mon,i),x=DB.schedule[i],rr=x.r&&R(x.r);
+ h+=`<main class="col"><div class="week">${DAYS.map((d,i)=>{const s=addD(mon,i),x=schedFor(s),rr=x.r&&R(x.r);
   return`<button class="wd${doneOn(s).length?' done':''}${rr?' sched':''}${s===today?' today':''}" data-a="sel" data-d="${s}" aria-current="${s===sel}"><span class="l">${d}</span><span class="n">${pd(s).getDate()}</span><span class="r">${esc(rr?rr.name:(x.n?x.n.split(/[ :,]/)[0]:'Rest'))}</span></button>`}).join('')}</div>`;
  h+=`<div class="hero" style="margin-top:12px"><div class="k">${sel===today?readyChip():''}${sel===today?'Today':esc(fmtD(sel))}${done.length?' · completed':''}</div>`;
  if(r){h+=`<h3>${esc(r.name)}</h3><p class="prev">${esc(r.ex.map(e=>e.name).join(', '))}</p>${r.fin?`<p class="sm mut" style="margin:-6px 0 12px">Then: ${esc(r.fin)}</p>`:''}<button class="btn pri full" data-a="start" data-r="${r.id}">${done.length?'Start again':'Start workout'}</button>`}
- else h+=`<h3>${esc(sd.n?sd.n.replace(/^Optional: /,''):'Rest day')}</h3><p class="prev">${sd.n.startsWith('Optional')?'Optional. Keep it easy.':'Recovery is where you grow.'}</p><button class="btn full" data-a="start" data-r="">Start empty workout</button>`;
+ else h+=`<h3>${esc(sd.n?sd.n.replace(/^Optional: /,''):'Rest day')}</h3><p class="prev">${sd.n.startsWith('Optional')?'Optional. Keep it easy.':'Recovery is where you grow.'}</p>${(()=>{const mo=DB.routines.find(x=>x.type==='Mobility');return mo?`<button class="btn full" style="margin-bottom:8px;background:var(--accbg);color:var(--acc)" data-a="start" data-r="${mo.id}">Start Mobility (~${totMin(mo)} min)</button>`:''})()}<button class="btn full" data-a="start" data-r="">Start empty workout</button>`;
  h+=`</div>`;
  if(sel===today&&r){const ad=gAdvice();if(ad)h+=`<div style="margin-top:10px">${adviceCard(ad,true)}</div>`}
  if(DB.settings.upd&&DB.settings.upd.length)h+=`<div class="card" style="margin-top:10px;border-color:var(--acc)"><div class="gh"><h3>Your program was updated</h3><button class="btn small ghost" data-a="updok">Got it</button></div><p class="sm mut" style="margin:0 0 6px">More back, side-delt, biceps and grip work for width and arms, plus mobility for longevity. Every session now fits in 70 minutes including cardio. Edit any routine to change it back.</p><ul class="tkl">${DB.settings.upd.map(x=>`<li class="up">${esc(x)}</li>`).join('')}</ul></div>`;
@@ -549,6 +569,8 @@ function history(){
   ${w.note?`<p class="sm mut" style="margin:8px 0 0">${esc(w.note)}</p>`:''}<div class="sm" style="color:var(--acc);font-weight:600;margin-top:8px">See analysis ›</div></div>`}).join('');
  return h+'</main>';
 }
+function weeklyCard(issues){return`<div class="card">${DB.schedule.map((d,i)=>`<div class="sch"><b>${DAYS[i]}</b><select data-sch="${i},r"><option value="">Rest</option>${DB.routines.map(r=>`<option value="${r.id}"${d.r===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><input data-sch="${i},n" value="${esc(d.n)}" placeholder="Note, e.g. walk"></div>`).join('')}
+ ${issues.length?`<div class="safety" style="margin:8px 0 0"><b>Schedule rules</b><ul>${issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<p class="sm mut" style="margin:4px 0 0">No back-to-back leg or upper days, and cardio only after upper days. Looks good.</p>'}</div>`}
 function profile(){
  const mon=monday(today);
  const wk=Array.from({length:8},(_,i)=>{const s=addD(mon,-7*(7-i));return{s,n:DB.workouts.filter(w=>{const d=ymd(new Date(w.start));return d>=s&&d<addD(s,7)}).length}});
@@ -558,8 +580,12 @@ function profile(){
  let h=topbar('Profile');
  h+=`<main class="col"><div class="tiles"><div class="tile"><b>${DB.workouts.length}</b><span>Workouts</span></div><div class="tile"><b>${wk[7].n}</b><span>This week</span></div><div class="tile"><b>${total>=1000?(total/1000).toFixed(1)+'t':Math.round(total)+' kg'}</b><span>Total volume</span></div></div>
  <div class="card" style="margin-top:10px"><h3>Workouts per week</h3><div class="bars">${wk.map(x=>`<div><i class="${x.n?'':'z'}" style="height:${Math.round(x.n/mx*80)}px"></i><small>${pd(x.s).getDate()}/${pd(x.s).getMonth()+1}</small></div>`).join('')}</div></div>
- <div class="sec"><h3>Weekly schedule</h3></div><div class="card">${DB.schedule.map((d,i)=>`<div class="sch"><b>${DAYS[i]}</b><select data-sch="${i},r"><option value="">Rest</option>${DB.routines.map(r=>`<option value="${r.id}"${d.r===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><input data-sch="${i},n" value="${esc(d.n)}" placeholder="Note, e.g. walk"></div>`).join('')}
- ${issues.length?`<div class="safety" style="margin:8px 0 0"><b>Schedule rules</b><ul>${issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'<p class="sm mut" style="margin:4px 0 0">No back-to-back leg or upper days, and cardio only after upper days. Looks good.</p>'}</div>
+ <div class="sec"><h3>Schedule</h3></div><div class="seg" style="margin-bottom:10px"><button data-a="rotmode" data-v="alt" aria-pressed="${rotOn()}">Every other day</button><button data-a="rotmode" data-v="week" aria-pressed="${!rotOn()}">Fixed weekdays</button></div>
+ ${rotOn()?`<div class="card"><p class="sm mut" style="margin:0 0 10px">Train one day, rest the next, working through these in order. Miss a day and it simply waits: the next session is always the one after your last workout.</p>${DB.rot.order.map((id,i)=>`<div class="sch"><b>${i+1}</b><select data-rot="${i}">${DB.routines.map(r=>`<option value="${r.id}"${id===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><button class="x" data-a="rotdel" data-i="${i}" aria-label="Remove from rotation">✕</button></div>`).join('')}
+ <div class="row2" style="margin-top:8px"><button class="btn small" data-a="rotadd">+ Add session</button></div>
+ <label class="opts" style="display:grid;margin:10px 0 0"><label>Rest days<input data-set="rotoff" value="${esc(DB.rot.off||'')}" placeholder="Rest day: walk or Mobility"></label></label>
+ <p class="sm mut" style="margin:10px 0 0">Next up: ${(()=>{for(let k=0;k<4;k++){const d=addD(today,k),x=schedFor(d);if(x.r&&!(d===today&&doneOn(today).length))return esc(R(x.r).name)+' · '+(k===0?'today':k===1?'tomorrow':esc(fmtD(d)))}return'–'})()}</p>
+ ${issues.length?`<div class="safety" style="margin:8px 0 0"><b>Schedule rules</b><ul>${issues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}</div>`:`${weeklyCard(issues)}`}
  <div class="sec"><h3>Training block</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>Block start (Monday)<input type="date" data-set="start" value="${esc(DB.settings.start)}"></label></label><p class="sm mut" style="margin:8px 0 0">6 training weeks, then a deload week at half the sets.</p></div>
  <div class="sec"><h3>Settings</h3></div><div class="card"><label class="chk" style="margin:0"><label style="background:none;padding:0;font-size:15px"><input type="checkbox" data-set="safety"${DB.settings.safety?' checked':''}> Show hernia-repair safety notes</label></label></div>
  ${HAS_COACH?'':'<!--'}<div class="sec"><h3>Coach</h3></div><div class="card"><label class="opts" style="margin:0;display:grid"><label>About you (the coach reads this: body, goals, injuries, limits)<textarea data-set="about" style="min-height:130px">${esc(DB.settings.about||'')}</textarea></label></label>
@@ -1024,7 +1050,7 @@ function muscles(n){n=n.toLowerCase();
  if(/farmer|suitcase/.test(n))return{Core:1,Back:.5};
  if(/leg curl|romanian|hip thrust|glute bridge|swing|good morning/.test(n))return{'Hams & glutes':1};
  if(/trap bar|deadlift/.test(n))return{'Hams & glutes':1,Quads:.5,Back:.5};
- if(/squat|leg press|lunge|hack|leg extension|step up|box jump|broad jump|sled/.test(n))return{Quads:1,'Hams & glutes':.5};
+ if(/squat|leg press|lunge|hack|leg extension|step.?up|box jump|broad jump|sled/.test(n))return{Quads:1,'Hams & glutes':.5};
  if(/thruster/.test(n))return{Quads:1,Shoulders:1,Triceps:.5};
  if(/lateral raise|rear delt|face pull/.test(n))return{Shoulders:1};
  if(/landmine|overhead press|shoulder press|seated dumbbell press|arnold/.test(n))return{Shoulders:1,Triceps:.5};
@@ -1106,7 +1132,7 @@ function trainingAnalysis(){
  if(!DB.workouts.length)return`<div class="card"><h3>Training analysis</h3><p class="sm mut" style="margin:6px 0 0">Finish a workout to see weekly sets per muscle, strength trends and progress.</p></div>`;
  const mon=monday(today),inWk=(w,s)=>{const d=ymd(new Date(w.start));return d>=s&&d<addD(s,7)};
  const tw=DB.workouts.filter(w=>inWk(w,mon)),lw=DB.workouts.filter(w=>inWk(w,addD(mon,-7)));
- const planned=DB.schedule.filter(d=>d.r).length,mt=setsByMuscle(tw),ml=setsByMuscle(lw);
+ const planned=Array.from({length:7},(_,i)=>schedFor(addD(mon,i))).filter(d=>d.r).length,mt=setsByMuscle(tw),ml=setsByMuscle(lw);
  const vols=Array.from({length:8},(_,i)=>{const s=addD(mon,-7*(7-i));return{s,v:DB.workouts.filter(w=>inWk(w,s)).reduce((a,w)=>a+vol(w),0)}}),vmx=Math.max(1,...vols.map(x=>x.v));
  // strength trends
  const cnt={};DB.workouts.forEach(w=>w.ex.forEach(e=>{if(!e.bw&&work(e).length)cnt[e.name]=(cnt[e.name]||0)+1}));
@@ -1267,6 +1293,9 @@ document.addEventListener('click',ev=>{
  case'actback':S.act=null;render();scrollTo(0,0);break;
  case'wdask':{const w=DB.workouts.find(x=>x.id===b.dataset.w);S.wd=null;S.tab='coach';render();if(w)cSend(`Give me an in-depth analysis of my ${w.name} workout on ${new Date(w.start).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}: what went well, what to change next session, and how it fits my progress and goals.`);break}
  case'updok':delete DB.settings.upd;save();render(true);break;
+ case'rotmode':{if(b.dataset.v==='alt'){if(!DB.rot)DB.rot={order:DB.routines.filter(r=>/upper|lower/i.test(r.type)).slice(0,4).map(r=>r.id),start:today,off:'Rest day: walk or Mobility'};DB.rot.on=true}else if(DB.rot)DB.rot.on=false;save();render(true);break}
+ case'rotadd':DB.rot.order.push(DB.routines[0].id);save();render(true);break;
+ case'rotdel':if(DB.rot.order.length>1){DB.rot.order.splice(+b.dataset.i,1);save();render(true)}break;
  case'closesum':S.summary=null;S.tab='home';render();scrollTo(0,0);break;
  case't15':if(T){T.end=Math.max(T.end,Date.now())+15000;T.total+=15;T.doneAt=null;drawT()}break;
  case'tskip':T=null;drawT();break;
@@ -1317,6 +1346,8 @@ document.addEventListener('change',ev=>{
  else if(d.rf&&S.draft&&t.tagName==='SELECT'){S.draft[d.rf]=t.value}
  else if(d.ec&&S.draft){const[e,f]=d.ec.split(',');S.draft.ex[+e][f]=t.checked;render(true)}
  else if(d.sch){const[i,f]=d.sch.split(',');if(f==='r'){DB.schedule[+i].r=t.value;save();render(true)}}
+ else if(d.rot!=null&&DB.rot){DB.rot.order[+d.rot]=t.value;save();render(true)}
+ else if(d.set==='rotoff'&&DB.rot){DB.rot.off=t.value;save()}
  else if(d.set==='start'&&t.value){DB.settings.start=monday(t.value);save();render(true)}
  else if(d.set==='safety'){DB.settings.safety=t.checked;save()}
  else if(d.set==='about'){DB.settings.about=t.value;save()}

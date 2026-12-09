@@ -397,6 +397,7 @@ if(!DB.settings.v7){const ch=[];const fr=(id,nm)=>DB.routines.find(x=>x.id===id)
  const O=['r1','r2','r3','r4'].filter(id=>DB.routines.some(x=>x.id===id));
  if(O.length&&!DB.rot){DB.rot={on:true,order:O,start:today,off:'Rest day: walk or Mobility'};ch.push('Schedule: now one day on, one day off, rotating Legs 1 → Chest Day → Legs 2 → Shoulders & Arms')}
  if(ch.length){DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),...ch]}DB.settings.v7=1}
+if(!DB.settings.v8){if(DB.rot&&!DB.rot.gaps){DB.rot.gaps=[2,1,2];DB.rot.start=today;DB.mt=Date.now();if(!FRESH)DB.settings.upd=[...(DB.settings.upd||[]),'Schedule: on, off, on, on, off. About 4 sessions a week; the back-to-back days are always one leg day and one upper day']}DB.settings.v8=1}
 try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -404,16 +405,19 @@ let S={tab:'home',screen:DB.active?'active':null,sel:today,draft:null,sheet:null
 const R=id=>DB.routines.find(r=>r.id===id);
 const wdx=s=>(pd(s).getDay()+6)%7;
 function rotOn(){return DB.rot&&DB.rot.on&&Array.isArray(DB.rot.order)&&DB.rot.order.filter(id=>R(id)).length>0}
+function rotGaps(){const g=DB.rot&&DB.rot.gaps;return Array.isArray(g)&&g.length?g:[2]}
 function schedFor(s){
  if(!rotOn())return DB.schedule[wdx(s)]||{r:'',n:''};
- const O=DB.rot.order.filter(id=>R(id)),off={r:'',n:DB.rot.off||'Rest day: walk or Mobility'};
+ const O=DB.rot.order.filter(id=>R(id)),G=rotGaps(),off={r:'',n:DB.rot.off||'Rest day: walk or Mobility'};
  const inRot=w=>O.includes(w.rid);
  if(s<today){const d=DB.workouts.filter(w=>ymd(new Date(w.start))===s&&inRot(w));return d.length?{r:d[d.length-1].rid,n:''}:off}
- const L=DB.workouts.filter(w=>inRot(w)&&ymd(new Date(w.start))<=today).sort((a,b)=>a.start-b.start).pop();
- let nd,ni;
- if(L){const ld=ymd(new Date(L.start));if(ld===today&&s===today)return{r:L.rid,n:''};nd=ld===today?addD(today,2):(addD(ld,2)>today?addD(ld,2):today);ni=(O.indexOf(L.rid)+1)%O.length}
- else{nd=DB.rot.start>today?DB.rot.start:today;ni=0}
- if(s<nd)return off;const k=diff(nd,s);return k%2?off:{r:O[(ni+k/2)%O.length],n:''};
+ const all=DB.workouts.filter(w=>inRot(w)&&ymd(new Date(w.start))<=today).sort((a,b)=>a.start-b.start),L=all[all.length-1];
+ const k=all.filter(w=>ymd(new Date(w.start))>=(DB.rot.start||'')).length;
+ let nd,ni,kk;
+ if(L){const ld=ymd(new Date(L.start));if(ld===today&&s===today)return{r:L.rid,n:''};nd=addD(ld,G[Math.max(0,k-1)%G.length]);if(nd<today)nd=today;ni=(O.indexOf(L.rid)+1)%O.length;kk=k}
+ else{nd=DB.rot.start>today?DB.rot.start:today;ni=0;kk=0}
+ let d=nd,i=ni;for(let n=0;d<s&&n<400;n++){d=addD(d,G[kk%G.length]);i=(i+1)%O.length;kk++}
+ return d===s?{r:O[i],n:''}:off;
 }
 function block(s){let d=diff(DB.settings.start,s);if(d<0)d=0;const w=Math.floor(d/7);return{b:Math.floor(w/7)+1,w:w%7+1,deload:w%7===6}}
 const doneOn=s=>DB.workouts.filter(w=>ymd(new Date(w.start))===s);
@@ -581,7 +585,7 @@ function profile(){
  h+=`<main class="col"><div class="tiles"><div class="tile"><b>${DB.workouts.length}</b><span>Workouts</span></div><div class="tile"><b>${wk[7].n}</b><span>This week</span></div><div class="tile"><b>${total>=1000?(total/1000).toFixed(1)+'t':Math.round(total)+' kg'}</b><span>Total volume</span></div></div>
  <div class="card" style="margin-top:10px"><h3>Workouts per week</h3><div class="bars">${wk.map(x=>`<div><i class="${x.n?'':'z'}" style="height:${Math.round(x.n/mx*80)}px"></i><small>${pd(x.s).getDate()}/${pd(x.s).getMonth()+1}</small></div>`).join('')}</div></div>
  <div class="sec"><h3>Schedule</h3></div><div class="seg" style="margin-bottom:10px"><button data-a="rotmode" data-v="alt" aria-pressed="${rotOn()}">Every other day</button><button data-a="rotmode" data-v="week" aria-pressed="${!rotOn()}">Fixed weekdays</button></div>
- ${rotOn()?`<div class="card"><p class="sm mut" style="margin:0 0 10px">Train one day, rest the next, working through these in order. Miss a day and it simply waits: the next session is always the one after your last workout.</p>${DB.rot.order.map((id,i)=>`<div class="sch"><b>${i+1}</b><select data-rot="${i}">${DB.routines.map(r=>`<option value="${r.id}"${id===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><button class="x" data-a="rotdel" data-i="${i}" aria-label="Remove from rotation">✕</button></div>`).join('')}
+ ${rotOn()?`<div class="card"><label class="opts" style="display:grid;margin:0 0 10px"><label>Pattern<select data-rotpat="1"><option value="2,1,2"${rotGaps().join()==='2,1,2'?' selected':''}>On, off, on, on, off (about 4 a week)</option><option value="2"${rotGaps().join()==='2'?' selected':''}>One on, one off (about 3–4 a week)</option></select></label></label><p class="sm mut" style="margin:0 0 10px">Sessions run in this order. Miss a day and the plan simply waits: the next session is always the one after your last workout.</p>${DB.rot.order.map((id,i)=>`<div class="sch"><b>${i+1}</b><select data-rot="${i}">${DB.routines.map(r=>`<option value="${r.id}"${id===r.id?' selected':''}>${esc(r.name)}</option>`).join('')}</select><button class="x" data-a="rotdel" data-i="${i}" aria-label="Remove from rotation">✕</button></div>`).join('')}
  <div class="row2" style="margin-top:8px"><button class="btn small" data-a="rotadd">+ Add session</button></div>
  <label class="opts" style="display:grid;margin:10px 0 0"><label>Rest days<input data-set="rotoff" value="${esc(DB.rot.off||'')}" placeholder="Rest day: walk or Mobility"></label></label>
  <p class="sm mut" style="margin:10px 0 0">Next up: ${(()=>{for(let k=0;k<4;k++){const d=addD(today,k),x=schedFor(d);if(x.r&&!(d===today&&doneOn(today).length))return esc(R(x.r).name)+' · '+(k===0?'today':k===1?'tomorrow':esc(fmtD(d)))}return'–'})()}</p>
@@ -1348,6 +1352,7 @@ document.addEventListener('change',ev=>{
  else if(d.sch){const[i,f]=d.sch.split(',');if(f==='r'){DB.schedule[+i].r=t.value;save();render(true)}}
  else if(d.rot!=null&&DB.rot){DB.rot.order[+d.rot]=t.value;save();render(true)}
  else if(d.set==='rotoff'&&DB.rot){DB.rot.off=t.value;save()}
+ else if(d.rotpat&&DB.rot){DB.rot.gaps=t.value.split(',').map(Number);DB.rot.start=today;save();render(true)}
  else if(d.set==='start'&&t.value){DB.settings.start=monday(t.value);save();render(true)}
  else if(d.set==='safety'){DB.settings.safety=t.checked;save()}
  else if(d.set==='about'){DB.settings.about=t.value;save()}
